@@ -48,18 +48,21 @@ export function Mitglieder({ nav }: { nav: Nav }) {
   return (
     <>
       <Back onClick={() => nav({ tab: 'mehr' })} label="Mehr" />
-      <div className="section-title">Mitglieder ({data.members.length})</div>
+      <div className="section-title">Mitglieder ({data.members.length}){data.members.some((m) => m.is_passive) && <span className="muted small"> · {data.members.filter((m) => m.is_passive).length} passiv</span>}</div>
       <div className="list">
         {data.members.map((m) => (
           <div className="item" key={m.id} style={{ alignItems: 'flex-start' }}>
             <Avatar name={m.name} />
             <div className="grow">
               <div className="title">{m.name}</div>
-              <div className="sub">{m.is_admin ? 'Admin' : 'Mitglied'}</div>
+              <div className="sub">{m.is_admin ? 'Admin' : 'Mitglied'}{m.is_passive ? ' · passiv' : ''}</div>
               {me.is_admin && m.id !== me.id && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                   <button className="btn sm" onClick={async () => (await ask(`${m.name} ${m.is_admin ? 'die Admin-Rechte entziehen' : 'zum Admin machen'}?`)) && run(() => api.setAdmin(m.id, !m.is_admin))}>
                     {m.is_admin ? 'Admin entfernen' : 'Zum Admin'}
+                  </button>
+                  <button className="btn sm" onClick={async () => (await ask(m.is_passive ? `${m.name} wieder aktiv stellen?` : `${m.name} auf passiv stellen?\n\nPassive Mitglieder tauchen nicht bei Zusagen, Strafen-Vergabe, Platzierungen und in der Rangliste auf.`)) && run(() => api.setPassive(m.id, !m.is_passive))}>
+                    {m.is_passive ? 'Aktiv stellen' : 'Passiv stellen'}
                   </button>
                   <button className="btn sm" onClick={async () => (await ask(`${m.name} zum Geräte-Konto machen?\n\nDas Konto bekommt Admin-Rechte zum Eintragen, taucht aber nicht mehr als Mitglied auf (keine Rangliste, keine Platzierungen, keine Strafen).`, 'Ja, Gerät')) && run(async () => { await api.setAdmin(m.id, true); await api.setHidden(m.id, true); })}>
                     Als Gerät (Tablet)
@@ -193,7 +196,7 @@ function Roster() {
         {pending.map((r) => (
           <div className="item" key={r.name}>
             <Avatar name={r.name} />
-            <div className="grow"><div className="title">{r.name}</div><div className="sub">{r.is_admin ? 'wird Admin' : 'Mitglied'}</div></div>
+            <div className="grow"><div className="title">{r.name}</div><div className="sub">{r.is_admin ? 'wird Admin' : 'Mitglied'}{r.is_passive ? ' · passiv' : ''}</div></div>
             <button className="btn sm" onClick={() => run(() => api.saveRosterEntry({ ...r, is_admin: !r.is_admin }))}>{r.is_admin ? 'kein Admin' : 'Admin'}</button>
             <button className="btn danger sm" onClick={async () => (await ask(`${r.name} von der Namensliste streichen?`)) && run(() => api.deleteRosterEntry(r.name))}>✕</button>
           </div>

@@ -8,7 +8,7 @@ export function NextEventCard({ ev, onOpen }: { ev: ClubEvent; onOpen?: () => vo
   const att = data.attendance.filter((a) => a.event_id === ev.id);
   const yes = att.filter((a) => a.status === 'dabei');
   const no = att.filter((a) => a.status === 'abgesagt');
-  const open = data.members.length - yes.length - no.length;
+  const open = data.members.filter((m) => !m.is_passive && !att.some((a) => a.member_id === m.id)).length;
   const mine = att.find((a) => a.member_id === me.id)?.status;
   const names = yes.map((a) => data.members.find((m) => m.id === a.member_id)?.name ?? '?');
   const live = ev.status === 'laufend';

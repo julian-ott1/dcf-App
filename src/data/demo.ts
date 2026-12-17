@@ -138,6 +138,7 @@ export const demoBackend: Backend = {
       s.roster = (s.roster ?? []).filter((r) => r.name !== e.name).concat(e);
     }),
   deleteRosterEntry: (name) => mutate((s) => void (s.roster = (s.roster ?? []).filter((r) => r.name !== name))),
+  setPassive: (memberId, passive) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.is_passive = passive))),
   renameMe: (name) => mutate((s) => s.members.forEach((m) => m.id === me() && (m.name = name))),
   changePassword: async () => {},
   saveSettings: (p) => mutate((s) => void (s.settings = { ...s.settings, ...p })),

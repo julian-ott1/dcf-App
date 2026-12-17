@@ -109,6 +109,9 @@ export const supabaseBackend: Backend = {
   async deleteRosterEntry(name) {
     check(await sb.from('member_roster').delete().eq('name', name));
   },
+  async setPassive(memberId, passive) {
+    check(await sb.from('profiles').update({ is_passive: passive }).eq('id', memberId));
+  },
   async renameMe(name) {
     check(await sb.from('profiles').update({ name }).eq('id', await myId()));
   },

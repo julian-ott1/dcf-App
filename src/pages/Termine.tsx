@@ -117,7 +117,7 @@ export function EventDetail({ id, nav }: { id: string; nav: Nav }) {
 
       <div className="section-title">Teilnahme</div>
       <div className="list">
-        {data.members.map((m) => {
+        {data.members.filter((m) => !m.is_passive).map((m) => {
           const st = att.find((a) => a.member_id === m.id)?.status;
           return (
             <div className="item" key={m.id}>

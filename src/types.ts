@@ -1,5 +1,5 @@
 /** is_hidden = Geräte-Konto (z. B. Tablet): darf als Admin eintragen, taucht aber nirgends als Mitglied auf */
-export type Member = { id: string; name: string; is_admin: boolean; is_hidden?: boolean };
+export type Member = { id: string; name: string; is_admin: boolean; is_hidden?: boolean; /** passiv: nimmt nicht an Abenden teil */ is_passive?: boolean };
 export type EventStatus = 'geplant' | 'laufend' | 'geschlossen';
 export type ClubEvent = { id: string; date: string; time: string; title: string; status: EventStatus };
 export type RSVP = 'dabei' | 'abgesagt';
@@ -27,7 +27,7 @@ export type Fine = {
   kind?: 'strafe' | 'platz';
 };
 export type Placement = { event_id: string; member_id: string; place: number };
-export type RosterEntry = { name: string; is_admin: boolean };
+export type RosterEntry = { name: string; is_admin: boolean; is_passive?: boolean };
 export type Settings = { paypal_me: string; invite_code: string };
 
 export type Snapshot = {
@@ -63,6 +63,7 @@ export interface Backend {
   saveEvent(ev: Omit<ClubEvent, 'id' | 'status'> & { id?: string }): Promise<void>;
   setAdmin(memberId: string, isAdmin: boolean): Promise<void>;
   setHidden(memberId: string, hidden: boolean): Promise<void>;
+  setPassive(memberId: string, passive: boolean): Promise<void>;
   saveRosterEntry(entry: RosterEntry): Promise<void>;
   deleteRosterEntry(name: string): Promise<void>;
   renameMe(name: string): Promise<void>;

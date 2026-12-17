@@ -56,7 +56,7 @@ export function ranking(s: Snapshot, year: number) {
   const closed = new Set(
     s.events.filter((e) => e.status === 'geschlossen' && parseDate(e.date).getFullYear() === year).map((e) => e.id),
   );
-  const rows = s.members.map((m) => {
+  const rows = s.members.filter((m) => !m.is_passive || s.placements.some((p) => p.member_id === m.id && closed.has(p.event_id))).map((m) => {
     const ps = s.placements.filter((p: Placement) => p.member_id === m.id && closed.has(p.event_id));
     return {
       member: m,
@@ -94,6 +94,8 @@ export const groupCatalog = <T extends { category?: string; sort?: number; name:
   }
   return out;
 };
+
+export const activeMembers = (s: Snapshot) => s.members.filter((m) => !m.is_passive);
 
 export const sum = (fs: Fine[]) => fs.reduce((a, f) => a + Number(f.amount), 0);
 
