@@ -1,0 +1,213 @@
+-- ============================================================================
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026)
+-- Enthält alle Änderungen seit dem Grundschema (schema.sql):
+--   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
+--   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin).
+-- Kann gefahrlos mehrfach ausgeführt werden. Einmalige Daten-Schritte
+-- (Katalog, Namensliste, Rollen) laufen nur beim ersten Mal.
+-- ============================================================================
+
+create table if not exists public.app_migrations (name text primary key, run_at timestamptz not null default now());
+alter table public.app_migrations enable row level security;
+
+-- ---------- Spalten ----------
+alter table public.profiles add column if not exists is_hidden boolean not null default false;
+alter table public.profiles add column if not exists is_passive boolean not null default false;
+alter table public.profiles add column if not exists is_super boolean not null default false;
+
+alter table public.fine_catalog add column if not exists category text not null default '';
+alter table public.fine_catalog add column if not exists for_all boolean not null default false;
+alter table public.fine_catalog add column if not exists sort int not null default 0;
+
+alter table public.fines add column if not exists kind text not null default 'strafe';
+
+alter table public.events add column if not exists is_double boolean;
+alter table public.events add column if not exists guests text[];
+alter table public.events alter column title set default 'Dart-WM';
+update public.events set title = 'Dart-WM' where title = 'Dartabend';
+
+-- ---------- Neue Tabellen ----------
+create table if not exists public.member_roster (
+  name text primary key,
+  is_admin boolean not null default false
+);
+alter table public.member_roster add column if not exists is_passive boolean not null default false;
+alter table public.member_roster add column if not exists is_super boolean not null default false;
+
+create table if not exists public.history_stats (
+  year int not null,
+  name text not null,
+  points int not null,
+  evenings int not null,
+  primary key (year, name)
+);
+
+-- Teams: alte Version (ohne Gäste) ggf. ersetzen
+do $$
+begin
+  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'event_teams')
+     and not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'event_teams' and column_name = 'guest') then
+    drop table public.event_teams;
+  end if;
+end $$;
+create table if not exists public.event_teams (
+  id bigint generated always as identity primary key,
+  event_id uuid not null references public.events on delete cascade,
+  member_id uuid references public.profiles on delete cascade,
+  guest text,
+  team int not null,
+  check ((member_id is null) <> (guest is null))
+);
+
+-- ---------- Funktionen ----------
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select is_admin from public.profiles where id = auth.uid()), false);
+$$;
+
+create or replace function public.is_super() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select is_super from public.profiles where id = auth.uid()), false);
+$$;
+
+create or replace function public.protect_admin_flag() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (new.is_admin is distinct from old.is_admin
+      or new.is_super is distinct from old.is_super
+      or new.is_hidden is distinct from old.is_hidden
+      or new.is_passive is distinct from old.is_passive)
+     and auth.uid() is not null  -- SQL Editor / Server darf immer
+     and not public.is_super() then
+    raise exception 'Nur Super-Admins dürfen das ändern';
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  code text;
+  r public.member_roster%rowtype;
+  first_user boolean := not exists (select 1 from public.profiles);
+begin
+  select invite_code into code from public.settings where id = 1;
+  if coalesce(new.raw_user_meta_data->>'invite', '') <> code then
+    raise exception 'Einladung ungültig';
+  end if;
+  select * into r from public.member_roster
+   where lower(name) = lower(trim(coalesce(new.raw_user_meta_data->>'name', '')));
+  if not found and not first_user then
+    raise exception 'Name steht nicht auf der Mitgliederliste';
+  end if;
+  insert into public.profiles (id, name, is_admin, is_super, is_passive)
+  values (new.id,
+          coalesce(r.name, new.raw_user_meta_data->>'name', 'Mitglied'),
+          coalesce(r.is_admin, false) or first_user,
+          coalesce(r.is_super, false) or first_user,
+          coalesce(r.is_passive, false));
+  return new;
+end;
+$$;
+
+-- ---------- Rechte (Row Level Security) ----------
+alter table public.member_roster enable row level security;
+alter table public.history_stats enable row level security;
+alter table public.event_teams enable row level security;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['settings','events','fine_catalog','placements','member_roster','history_stats','event_teams','fines'] loop
+    execute format('drop policy if exists "admin" on public.%I', t);
+    execute format('drop policy if exists "super" on public.%I', t);
+  end loop;
+  foreach t in array array['member_roster','history_stats','event_teams'] loop
+    execute format('drop policy if exists "lesen" on public.%I', t);
+    execute format('create policy "lesen" on public.%I for select to authenticated using (true)', t);
+  end loop;
+  foreach t in array array['events','fine_catalog','placements','member_roster','history_stats','event_teams','fines'] loop
+    execute format('create policy "super" on public.%I for all to authenticated using (public.is_super()) with check (public.is_super())', t);
+  end loop;
+end $$;
+
+create policy "super" on public.settings for update to authenticated using (public.is_super());
+
+drop policy if exists "eigenes profil oder admin" on public.profiles;
+create policy "eigenes profil oder admin" on public.profiles for update to authenticated
+  using (id = auth.uid() or public.is_super()) with check (id = auth.uid() or public.is_super());
+
+drop policy if exists "eigene zusage" on public.attendance;
+create policy "eigene zusage" on public.attendance for all to authenticated
+  using (member_id = auth.uid() or public.is_super()) with check (member_id = auth.uid() or public.is_super());
+
+-- Admins (nicht Super): Strafen an offenen Abenden vergeben und wieder löschen
+drop policy if exists "admin vergeben" on public.fines;
+drop policy if exists "admin loeschen" on public.fines;
+create policy "admin vergeben" on public.fines for insert to authenticated with check (
+  public.is_admin() and exists (select 1 from public.events e where e.id = event_id and e.status <> 'geschlossen'));
+create policy "admin loeschen" on public.fines for delete to authenticated using (
+  public.is_admin() and kind = 'strafe' and exists (select 1 from public.events e where e.id = event_id and e.status <> 'geschlossen'));
+
+-- ---------- Einmalige Daten ----------
+do $$
+begin
+  -- Strafenkatalog DCF
+  if not exists (select 1 from public.app_migrations where name = 'katalog') then
+    if not exists (select 1 from public.fine_catalog where category <> '') then
+      delete from public.fine_catalog;
+      insert into public.fine_catalog (name, amount, category, for_all, sort) values
+        ('Fehlende Anwesenheit im Spiel (je 5 Min.)', 1.50, 'Im Spiel', false, 1),
+        ('Unter 10 Würfe (außer Checkout-Bereich)',   1.50, 'Im Spiel', false, 2),
+        ('Pfeil in der Wand',                         1.50, 'Im Spiel', false, 3),
+        ('Pfeil fällt auf den Boden',                 1.50, 'Im Spiel', false, 4),
+        ('Falsches Ausbullen (außerhalb Triplekreis)',1.50, 'Im Spiel', false, 5),
+        ('Bullseye beim Ausbullen',                   1.50, 'Im Spiel', false, 6),
+        ('180 geworfen',                              4.50, 'Von allen getragen', true, 7),
+        ('High Finish geworfen',                      1.50, 'Von allen getragen', true, 8),
+        ('Erster Klogang',                            1.50, 'Außerhalb des Spiels', false, 9),
+        ('Zu spätes Erscheinen',                      5.00, 'Außerhalb des Spiels', false, 10),
+        ('Je weitere 15 Min. Verspätung',             1.50, 'Außerhalb des Spiels', false, 11),
+        ('Verlassen nach Gruppenphase',              20.00, 'Außerhalb des Spiels', false, 12),
+        ('Verlassen nach Viertelfinale',             15.00, 'Außerhalb des Spiels', false, 13),
+        ('Verlassen nach Halbfinale',                10.00, 'Außerhalb des Spiels', false, 14),
+        ('Absage ohne Ankündigung',                  50.00, 'Außerhalb des Spiels', false, 15),
+        ('Trikot vergessen',                         20.00, 'Außerhalb des Spiels', false, 16),
+        ('Wanderpokal vergessen',                    50.00, 'Außerhalb des Spiels', false, 17);
+    end if;
+    insert into public.app_migrations (name) values ('katalog');
+  end if;
+
+  -- Namensliste mit Rollen
+  if not exists (select 1 from public.app_migrations where name = 'namensliste') then
+    insert into public.member_roster (name, is_admin, is_super, is_passive) values
+      ('Otto', true, true, false), ('Tablet', true, true, false),
+      ('Marlon', true, false, false), ('Jan', true, false, false), ('Nico', true, false, false), ('Tobi', true, false, false),
+      ('Max', false, false, false), ('Lutz', false, false, false), ('Christopher', false, false, false), ('Herres', false, false, false),
+      ('Leon', false, false, false), ('Jakob', false, false, true), ('Florian', false, false, false), ('Marcel', false, false, false),
+      ('Miles', false, false, false), ('Fabio', false, false, true), ('Waldi', false, false, false), ('Alexander', false, false, false),
+      ('Linus', false, false, false)
+    on conflict (name) do update set is_admin = excluded.is_admin, is_super = excluded.is_super, is_passive = excluded.is_passive;
+    -- bereits registrierte Konten angleichen
+    update public.profiles p set is_admin = r.is_admin or p.is_admin, is_super = r.is_super, is_passive = r.is_passive
+      from public.member_roster r where lower(r.name) = lower(p.name);
+    insert into public.app_migrations (name) values ('namensliste');
+  end if;
+end $$;
+
+-- Ranglisten-Stand vor der App (darf jedes Mal aktualisiert werden)
+insert into public.history_stats (year, name, points, evenings) values
+  (2026, 'Tobi', 164, 12), (2026, 'Jan', 145, 12), (2026, 'Lutz', 136, 12), (2026, 'Marcel', 122, 9),
+  (2026, 'Linus', 108, 12), (2026, 'Marlon', 107, 10), (2026, 'Alexander', 103, 9), (2026, 'Nico', 92, 9),
+  (2026, 'Otto', 80, 8), (2026, 'Herres', 69, 6), (2026, 'Waldi', 67, 7), (2026, 'Miles', 65, 7),
+  (2026, 'Christopher', 57, 7), (2026, 'Florian', 35, 5), (2026, 'Max', 32, 3), (2026, 'Leon', 29, 3),
+  (2026, 'Cederik', 0, 1), (2026, 'Fabio', 0, 1),
+  (2025, 'Jan', 136, 8), (2025, 'Alexander', 133, 6), (2025, 'Tobi', 130, 7), (2025, 'Linus', 114, 8),
+  (2025, 'Otto', 112, 8), (2025, 'Lutz', 97, 6), (2025, 'Marlon', 95, 7), (2025, 'Waldi', 90, 8),
+  (2025, 'Nico', 88, 8), (2025, 'Florian', 74, 5), (2025, 'Herres', 67, 5), (2025, 'Max', 63, 5),
+  (2025, 'Miles', 62, 5), (2025, 'Christopher', 55, 5), (2025, 'Leon', 54, 5), (2025, 'Jakob', 25, 2),
+  (2025, 'Fabio', 8, 1), (2025, 'Cederik', 5, 2)
+on conflict (year, name) do update set points = excluded.points, evenings = excluded.evenings;
+
+select 'Update erfolgreich ✔' as ergebnis;

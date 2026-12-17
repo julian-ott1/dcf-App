@@ -32,7 +32,7 @@ const CATALOG: [string, number, string][] = [
 ];
 
 function seed(): Snapshot {
-  const members = NAMES.map((name, i) => ({ id: uid(), name, is_admin: i < 5 }));
+  const members = NAMES.map((name, i) => ({ id: uid(), name, is_admin: i < 5, is_super: i === 0 }));
   const events = generateDates().map((date) => ({ id: uid(), date, time: '16:00', title: 'Dart-WM', status: 'geplant' as const }));
   const catalog: CatalogItem[] = CATALOG.map(([name, amount, category], i) => ({ id: uid(), name, amount, active: true, category, for_all: category === A, sort: i }));
   return {
@@ -146,6 +146,7 @@ export const demoBackend: Backend = {
       s.roster = (s.roster ?? []).filter((r) => r.name !== e.name).concat(e);
     }),
   deleteRosterEntry: (name) => mutate((s) => void (s.roster = (s.roster ?? []).filter((r) => r.name !== name))),
+  setSuper: (memberId, v) => mutate((s) => s.members.forEach((m) => m.id === memberId && ((m.is_super = v), v && (m.is_admin = true)))),
   setPassive: (memberId, passive) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.is_passive = passive))),
   renameMe: (name) => mutate((s) => s.members.forEach((m) => m.id === me() && (m.name = name))),
   changePassword: async () => {},

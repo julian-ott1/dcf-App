@@ -21,7 +21,7 @@ export function StartPage({ nav }: { nav: Nav }) {
 
       {me.is_admin && adminEvent && (
         <button className="btn primary block" style={{ marginBottom: 16 }} onClick={() => nav({ tab: 'start', view: 'abend', id: adminEvent.id })}>
-          <IDart size={22} /> {adminEvent.status === 'laufend' ? 'Laufenden Abend verwalten' : 'Abend verwalten (Admin)'}
+          <IDart size={22} /> {!me.is_super ? 'Strafen vergeben' : adminEvent.status === 'laufend' ? 'Laufenden Abend verwalten' : 'Abend verwalten (Admin)'}
         </button>
       )}
 

@@ -83,7 +83,7 @@ function Catalog() {
           <div style={{ margin: '18px 4px 8px', fontWeight: 700 }}>{cat}{items.some((c) => c.for_all) && <span className="muted small"> · zahlen alle Anwesenden</span>}</div>
           <div className="list">
             {items.map((c) => (
-              <button className="item" key={c.id} disabled={!me.is_admin} onClick={() => setEdit(c)} style={{ opacity: c.active ? 1 : 0.45 }}>
+              <button className="item" key={c.id} disabled={!me.is_super} onClick={() => setEdit(c)} style={{ opacity: c.active ? 1 : 0.45 }}>
                 <div className="grow title">{c.name}{!c.active && ' (inaktiv)'}</div>
                 <span className="amount" style={{ fontSize: 17 }}>{money(c.amount)}</span>
               </button>
@@ -92,7 +92,7 @@ function Catalog() {
         </div>
       ))}
       {data.catalog.length === 0 && <div className="card muted">Katalog ist leer.</div>}
-      {me.is_admin && <button className="btn ghost block" onClick={() => setEdit({ name: '', amount: 1.5, active: true, category: CATEGORIES[0] })}>+ Strafe hinzufügen</button>}
+      {me.is_super && <button className="btn ghost block" onClick={() => setEdit({ name: '', amount: 1.5, active: true, category: CATEGORIES[0] })}>+ Strafe hinzufügen</button>}
       {edit && <CatalogForm item={edit} onClose={() => setEdit(null)} />}
     </>
   );
@@ -141,7 +141,7 @@ export function MemberFines({ id, nav }: { id: string; nav: Nav }) {
         {openSum > 0 && m.id === me.id && (pay ? (
           <a className="btn primary block" href={pay} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', marginTop: 12 }}>Jetzt mit PayPal bezahlen</a>
         ) : <div className="muted small">PayPal-Link ist noch nicht hinterlegt (Admin: Mehr › Einstellungen).</div>)}
-        {openSum > 0 && me.is_admin && (
+        {openSum > 0 && me.is_super && (
           <button className="btn block" style={{ marginTop: 10 }} onClick={async () => (await ask(`${money(openSum)} von ${m.name} als bezahlt markieren?`)) && run(() => api.setFinesPaid(open.map((f) => f.id), true))}>Alles als bezahlt markieren</button>
         )}
       </div>
@@ -159,7 +159,7 @@ export function MemberFines({ id, nav }: { id: string; nav: Nav }) {
                 <div className="item" key={f.id}>
                   <div className="grow"><div className="title">{f.name}</div><div className="sub">{fmtShort(e.date)}{f.paid ? ' · bezahlt' : ''}</div></div>
                   <span className={'amount ' + (f.paid ? 'ok' : '')} style={{ fontSize: 16 }}>{money(f.amount)}</span>
-                  {me.is_admin && <button className="btn sm" onClick={() => run(() => api.setFinesPaid([f.id], !f.paid))}>{f.paid ? 'offen' : 'bezahlt'}</button>}
+                  {me.is_super && <button className="btn sm" onClick={() => run(() => api.setFinesPaid([f.id], !f.paid))}>{f.paid ? 'offen' : 'bezahlt'}</button>}
                 </div>
               ))}
             </div>

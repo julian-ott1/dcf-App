@@ -34,13 +34,13 @@ export function TeamsCard({ ev }: { ev: ClubEvent }) {
         ))}
         {teams.length === 0 && <div className="item muted">Noch keine Zusagen.</div>}
       </div>
-      {me.is_admin && !closed && (
+      {me.is_super && !closed && (
         <div className="btn-row" style={{ marginTop: 0 }}>
           <button className="btn sm" onClick={() => setEdit(true)}>Teams anpassen</button>
           {manual && <button className="btn sm" onClick={async () => (await ask('Teams wieder automatisch einteilen?')) && run(() => api.saveTeams(ev.id, null))}>Automatisch einteilen</button>}
         </div>
       )}
-      {me.is_admin && !closed && <Guests ev={ev} />}
+      {me.is_super && !closed && <Guests ev={ev} />}
       {edit && <TeamEditor ev={ev} onClose={() => setEdit(false)} />}
     </>
   );

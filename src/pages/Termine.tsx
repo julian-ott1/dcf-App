@@ -34,7 +34,7 @@ export function TerminePage({ nav }: { nav: Nav }) {
         ))}
         {(showPast ? past : upcoming).length === 0 && <div className="item muted">Keine Termine.</div>}
       </div>
-      {me.is_admin && <button className="btn ghost block" onClick={() => setAdding(true)}>+ Zusatztermin anlegen</button>}
+      {me.is_super && <button className="btn ghost block" onClick={() => setAdding(true)}>+ Zusatztermin anlegen</button>}
       {adding && <EventForm onClose={() => setAdding(false)} />}
     </>
   );
@@ -80,12 +80,12 @@ export function EventDetail({ id, nav }: { id: string; nav: Nav }) {
         <div className="muted">{ev.time} Uhr</div>
         {me.is_admin && (
           <div className="btn-row">
-            <button className="btn primary sm" onClick={() => nav({ tab: 'start', view: 'abend', id })}>Abend verwalten</button>
-            <button className="btn sm" onClick={() => setEdit(true)}>Bearbeiten</button>
+            <button className="btn primary sm" onClick={() => nav({ tab: 'start', view: 'abend', id })}>{me.is_super ? 'Abend verwalten' : 'Strafen vergeben'}</button>
+            {me.is_super && <button className="btn sm" onClick={() => setEdit(true)}>Bearbeiten</button>}
           </div>
         )}
       </div>
-      {me.is_admin && wmNumber(data, ev) != null && <WmType eventId={id} disabled={closed} />}
+      {me.is_super && wmNumber(data, ev) != null && <WmType eventId={id} disabled={closed} />}
 
       {isDouble(data, ev) && (closed ? places.length === 0 : true) && <TeamsCard ev={ev} />}
 

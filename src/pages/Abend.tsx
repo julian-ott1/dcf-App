@@ -39,7 +39,7 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
         </div>
         <div className="big-date">{fmtLong(ev.date)}</div>
         <div className="muted">{fines.length} Strafen · {money(sum(fines))}</div>
-        <div style={{ marginTop: 16 }}>
+        {me.is_super && <div style={{ marginTop: 16 }}>
           {ev.status === 'geplant' && <button className="btn primary block" onClick={() => run(() => api.setEventStatus(id, 'laufend'))}>Abend starten</button>}
           {ev.status === 'laufend' && (
             <>
@@ -58,12 +58,12 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
               Abend wieder öffnen
             </button>
           )}
-        </div>
+        </div>}
       </div>
 
-      <WmType eventId={id} disabled={closed} />
+      {me.is_super && <WmType eventId={id} disabled={closed} />}
 
-      <Seg value={tab} onChange={setTab} options={[['strafen', 'Strafen'], ['platz', 'Platzierungen'], ['summe', 'Abrechnung']]} />
+      <Seg value={tab} onChange={setTab} options={me.is_super ? [['strafen', 'Strafen'], ['platz', 'Platzierungen'], ['summe', 'Abrechnung']] : [['strafen', 'Strafen'], ['summe', 'Abrechnung']]} />
 
       {tab === 'strafen' && (
         <>
@@ -99,7 +99,7 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
               <div className="item" key={f.id}>
                 <div className="grow"><div className="title">{data.members.find((m) => m.id === f.member_id)?.name}</div><div className="sub">{f.name}</div></div>
                 <span className="amount" style={{ fontSize: 16 }}>{money(f.amount)}</span>
-                {!closed && <button className="btn danger sm" onClick={() => run(() => api.deleteFine(f.id))}>✕</button>}
+                {!closed && (me.is_super || f.kind !== 'platz') && <button className="btn danger sm" onClick={() => run(() => api.deleteFine(f.id))}>✕</button>}
               </div>
             ))}
             {fines.length === 0 && <div className="item muted">Noch keine Strafen.</div>}
@@ -107,7 +107,7 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
         </>
       )}
 
-      {tab === 'platz' && <Placements eventId={id} disabled={closed} />}
+      {tab === 'platz' && me.is_super && <Placements eventId={id} disabled={closed} />}
 
       {tab === 'summe' && <Summary eventId={id} />}
 

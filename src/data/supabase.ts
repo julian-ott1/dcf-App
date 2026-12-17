@@ -128,6 +128,9 @@ export const supabaseBackend: Backend = {
   async deleteRosterEntry(name) {
     check(await sb.from('member_roster').delete().eq('name', name));
   },
+  async setSuper(memberId, isSuper) {
+    check(await sb.from('profiles').update({ is_super: isSuper, ...(isSuper ? { is_admin: true } : {}) }).eq('id', memberId));
+  },
   async setPassive(memberId, passive) {
     check(await sb.from('profiles').update({ is_passive: passive }).eq('id', memberId));
   },
