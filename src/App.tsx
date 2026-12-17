@@ -5,7 +5,7 @@ import { Login } from './pages/Login';
 import { StartPage } from './pages/Start';
 import { EventDetail, TerminePage } from './pages/Termine';
 import { MemberFines, StrafenPage } from './pages/Strafen';
-import { StatistikPage } from './pages/Statistik';
+import { SpielerDetail, StatistikPage, WmDetail } from './pages/Statistik';
 import { Einstellungen, Install, Kasse, MehrPage, Mitglieder, Profil } from './pages/Mehr';
 import { AbendPage } from './pages/Abend';
 import { DialogHost } from './components/dialog';
@@ -35,6 +35,8 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
     if (view === 'abend' && id) return <AbendPage id={id} nav={nav} />;
     if (view === 'event' && id) return <EventDetail id={id} nav={nav} />;
     if (view === 'member' && id) return <MemberFines id={id} nav={nav} />;
+    if (view === 'wm' && id) return <WmDetail id={id} nav={nav} />;
+    if (view === 'spieler' && id) return <SpielerDetail id={id} nav={nav} />;
     if (view === 'mitglieder') return <Mitglieder nav={nav} />;
     if (view === 'kasse') return <Kasse nav={nav} />;
     if (view === 'einstellungen') return <Einstellungen nav={nav} />;

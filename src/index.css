@@ -112,3 +112,9 @@ input, select, textarea { font: inherit; color: var(--text); }
 .board-notes { border-top: 1px solid rgba(255,255,255,.07); padding-top: 6px; }
 .board-note { padding: 8px 0; }
 .item.selected { outline: 2px solid var(--accent); }
+
+/* Spieler-Statistik */
+.stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+.stat { background: var(--card); border-radius: 14px; padding: 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+.stat b { font-size: 22px; }
+.stat span { color: var(--muted); font-size: 12px; }
