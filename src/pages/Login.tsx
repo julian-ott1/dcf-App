@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Backend } from '../types';
 import { demoBackend } from '../data/demo';
+import { validBirthday } from '../util';
 
 export function Login({ api, onDone }: { api: Backend; onDone: (id: string) => void }) {
   const invite = new URLSearchParams(location.search).get('einladung') ?? '';
@@ -8,6 +9,7 @@ export function Login({ api, onDone }: { api: Backend; onDone: (id: string) => v
   const [name, setName] = useState('');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
+  const [bday, setBday] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const demo = api.mode === 'demo';
@@ -19,10 +21,11 @@ export function Login({ api, onDone }: { api: Backend; onDone: (id: string) => v
       if (pw.length < 6) return setErr('Passwort muss mindestens 6 Zeichen haben.');
       if (pw !== pw2) return setErr('Passwörter stimmen nicht überein.');
     }
+    if (mode === 'register' && !validBirthday(bday)) return setErr('Bitte deinen Geburtstag angeben.');
     setBusy(true);
     try {
       if (mode === 'login') await api.signIn(name, pw);
-      else await api.signUp(name, pw, invite);
+      else await api.signUp(name, pw, invite, bday);
       history.replaceState(null, '', '/');
       onDone((await api.currentUserId())!);
     } catch (x) {
@@ -44,6 +47,9 @@ export function Login({ api, onDone }: { api: Backend; onDone: (id: string) => v
       )}
       {!demo && mode === 'register' && (
         <label className="field"><span>Passwort wiederholen</span><input className="input" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" required /></label>
+      )}
+      {mode === 'register' && (
+        <label className="field"><span>Geburtstag</span><input className="input" type="date" value={bday} onChange={(e) => setBday(e.target.value)} min="1920-01-01" max={new Date().toISOString().slice(0, 10)} required /></label>
       )}
       {err && <p className="error">{err}</p>}
       <button className="btn primary block" disabled={busy}>{mode === 'login' ? 'Anmelden' : 'Konto erstellen'}</button>

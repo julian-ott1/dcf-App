@@ -5,7 +5,7 @@ import type { Nav } from '../nav';
 import { Avatar, Back, Header, Sheet } from '../components/ui';
 import type { CashEntry } from '../types';
 import { IBook, ILink, IUser, IUsers, IWallet } from '../components/Icons';
-import { cashBalance, eventLabel, todayISO, withTitle, fmtShort, money, sortEvents, sum } from '../util';
+import { cashBalance, fmtBirthday, validBirthday, eventLabel, todayISO, withTitle, fmtShort, money, sortEvents, sum } from '../util';
 import { resetDemo } from '../data/demo';
 
 export function MehrPage({ nav, onSignOut }: { nav: Nav; onSignOut: () => void }) {
@@ -56,7 +56,7 @@ export function Mitglieder({ nav }: { nav: Nav }) {
             <Avatar name={m.name} id={m.id} />
             <div className="grow">
               <div className="title">{withTitle(m)}</div>
-              <div className="sub">{m.is_treasurer ? 'Kasse · ' : ''}{m.is_super ? 'Super-Admin' : m.is_admin ? 'Admin' : 'Mitglied'}{m.is_passive ? ' · passiv' : ''}</div>
+              <div className="sub">{m.is_treasurer ? 'Kasse · ' : ''}{m.is_super ? 'Super-Admin' : m.is_admin ? 'Admin' : 'Mitglied'}{m.is_passive ? ' · passiv' : ''}{m.birthday ? ` · 🎂 ${fmtBirthday(m.birthday)}` : ''}</div>
               {me.is_super && m.id !== me.id && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                   <button className="btn sm" onClick={async () => (await ask(`${m.name} ${m.is_admin ? 'die Admin-Rechte entziehen' : 'zum Admin machen'}?\n\nAdmins dürfen am Abend Strafen vergeben.`)) && run(async () => { if (m.is_super) await api.setSuper(m.id, false); await api.setAdmin(m.id, !m.is_admin); })}>
@@ -197,6 +197,7 @@ export function Profil({ nav, onSignOut }: { nav: Nav; onSignOut: () => void }) 
       <Back onClick={() => nav({ tab: 'mehr' })} label="Mehr" />
       <div className="section-title">Mein Profil</div>
       <PhotoCard />
+      <BirthdayCard />
       <div className="card">
         <label className="field"><span>Anzeigename</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
         <button className="btn primary block" disabled={!name.trim() || name === me.name} onClick={() => run(() => api.renameMe(name.trim()))}>Name speichern</button>
@@ -265,6 +266,18 @@ async function shrink(file: File): Promise<Blob> {
   c.width = c.height = size;
   c.getContext('2d')!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
   return new Promise((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.85));
+}
+
+function BirthdayCard() {
+  const { me, api, run } = useApp();
+  const [d, setD] = useState(me.birthday ?? '');
+  return (
+    <div className="card">
+      <label className="field"><span>Geburtstag</span><input className="input" type="date" value={d} min="1920-01-01" max={new Date().toISOString().slice(0, 10)} onChange={(e) => setD(e.target.value)} /></label>
+      {!me.birthday && <p className="muted small" style={{ marginTop: 0 }}>Bitte eintragen, damit die anderen dir gratulieren können.</p>}
+      <button className="btn primary block" disabled={!validBirthday(d) || d === me.birthday} onClick={() => run(() => api.setMyBirthday(d))}>Geburtstag speichern</button>
+    </div>
+  );
 }
 
 function PhotoCard() {

@@ -3,7 +3,7 @@ import type { Nav } from '../nav';
 import { Header } from '../components/ui';
 import { NextEventCard } from '../components/NextEventCard';
 import { ICheck, IDart, IWallet } from '../components/Icons';
-import { cashBalance, eventLabel, fmtLong, lastClosedEvent, money, nextEvent, paypalLink, sortEvents, sum, visibleFines } from '../util';
+import { cashBalance, daysToBirthday, nextAge, eventLabel, fmtLong, lastClosedEvent, money, nextEvent, paypalLink, sortEvents, sum, visibleFines } from '../util';
 
 export function StartPage({ nav }: { nav: Nav }) {
   const { data, me } = useApp();
@@ -22,6 +22,14 @@ export function StartPage({ nav }: { nav: Nav }) {
       {me.is_admin && adminEvent && (
         <button className="btn primary block" style={{ marginBottom: 16 }} onClick={() => nav({ tab: 'start', view: 'abend', id: adminEvent.id })}>
           <IDart size={22} /> {!me.is_super ? 'Strafen vergeben' : adminEvent.status === 'laufend' ? 'Laufenden Abend verwalten' : 'Abend verwalten (Admin)'}
+        </button>
+      )}
+
+      <Birthdays />
+
+      {!me.is_hidden && !me.birthday && (
+        <button className="card banner" style={{ width: '100%', textAlign: 'left' }} onClick={() => nav({ tab: 'mehr', view: 'profil' })}>
+          🎂 Bitte trag noch deinen Geburtstag im Profil ein.
         </button>
       )}
 
@@ -53,6 +61,26 @@ export function StartPage({ nav }: { nav: Nav }) {
 
       {last && <LastEvening id={last.id} nav={nav} />}
     </>
+  );
+}
+
+/** Geburtstage heute und in den nächsten 7 Tagen */
+function Birthdays() {
+  const { data } = useApp();
+  const soon = data.members
+    .filter((m) => m.birthday)
+    .map((m) => ({ m, days: daysToBirthday(m.birthday!), age: nextAge(m.birthday!) }))
+    .filter((x) => x.days <= 7)
+    .sort((a, b) => a.days - b.days);
+  if (!soon.length) return null;
+  return (
+    <div className="card">
+      {soon.map(({ m, days, age }) => (
+        <div key={m.id} style={{ padding: '2px 0' }}>
+          🎂 {days === 0 ? <><b>{m.name}</b> hat heute Geburtstag und wird {age}!</> : <><b>{m.name}</b> wird {days === 1 ? 'morgen' : `in ${days} Tagen`} {age}.</>}
+        </div>
+      ))}
+    </div>
   );
 }
 

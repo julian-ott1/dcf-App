@@ -224,3 +224,27 @@ export const withTitle = (m: { name: string; title?: string | null }) => (m.titl
 
 /** Kassenstand = Kassenbuch (inkl. Übertrag) + bezahlte Strafen */
 export const cashBalance = (s: Snapshot) => sum(s.fines.filter((f) => f.paid)) + (s.cash ?? []).reduce((a, c) => a + Number(c.amount), 0);
+
+/** Geburtstag YYYY-MM-DD plausibel? */
+export const validBirthday = (d: string | null | undefined) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= '1920-01-01' && d <= new Date().toISOString().slice(0, 10);
+
+/** „01.08.“ bzw. „01.08.1998“ */
+export const fmtBirthday = (d: string, withYear = false) => {
+  const [y, m, t] = d.split('-');
+  return `${t}.${m}.${withYear ? y : ''}`;
+};
+
+/** Tage bis zum nächsten Geburtstag (0 = heute) */
+export const daysToBirthday = (d: string, today = new Date()) => {
+  const [, m, t] = d.split('-').map(Number);
+  const base = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  let next = new Date(today.getFullYear(), m - 1, t);
+  if (next < base) next = new Date(today.getFullYear() + 1, m - 1, t);
+  return Math.round((next.getTime() - base.getTime()) / 86400000);
+};
+
+/** Alter, das jemand an seinem nächsten (bzw. heutigen) Geburtstag erreicht */
+export const nextAge = (d: string, today = new Date()) => {
+  const next = new Date(today.getFullYear(), today.getMonth(), today.getDate() + daysToBirthday(d, today));
+  return next.getFullYear() - Number(d.slice(0, 4));
+};

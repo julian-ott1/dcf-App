@@ -82,9 +82,9 @@ export const demoBackend: Backend = {
     if (!m) throw new Error('Mitglied nicht gefunden.');
     store.set(USER_KEY, m.id);
   },
-  async signUp(name) {
+  async signUp(name, _pw, _invite, birthday) {
     const id = uid();
-    await mutate((s) => s.members.push({ id, name: name.trim(), is_admin: false }));
+    await mutate((s) => s.members.push({ id, name: name.trim(), is_admin: false, birthday }));
     store.set(USER_KEY, id);
   },
   async signOut() {
@@ -152,6 +152,7 @@ export const demoBackend: Backend = {
     const url = photo ? await new Promise<string>((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result as string); fr.readAsDataURL(photo); }) : null;
     await mutate((s) => s.members.forEach((m) => m.id === me() && (m.avatar_url = url)));
   },
+  setMyBirthday: (birthday) => mutate((s) => s.members.forEach((m) => m.id === me() && (m.birthday = birthday))),
   setTitle: (memberId, title) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.title = title))),
   saveCash: (e) =>
     mutate((s) => {

@@ -23,9 +23,9 @@ export const supabaseBackend: Backend = {
     const r = await sb.auth.signInWithPassword({ email: loginEmail(name), password });
     if (r.error) throw new Error('Name oder Passwort falsch.');
   },
-  async signUp(name, password, invite) {
+  async signUp(name, password, invite, birthday) {
     if (!slug(name)) throw new Error('Bitte einen Namen eingeben.');
-    const r = await sb.auth.signUp({ email: loginEmail(name), password, options: { data: { name: name.trim(), invite } } });
+    const r = await sb.auth.signUp({ email: loginEmail(name), password, options: { data: { name: name.trim(), invite, birthday } } });
     if (r.error) {
       if (/already/i.test(r.error.message)) throw new Error('Diesen Namen gibt es schon.');
       if (/invite|einladung|database error/i.test(r.error.message))
@@ -145,6 +145,9 @@ export const supabaseBackend: Backend = {
     if (up.error) throw new Error(up.error.message);
     const url = sb.storage.from('avatars').getPublicUrl(`${id}.jpg`).data.publicUrl + '?v=' + Date.now();
     check(await sb.from('profiles').update({ avatar_url: url }).eq('id', id));
+  },
+  async setMyBirthday(birthday) {
+    check(await sb.from('profiles').update({ birthday }).eq('id', await myId()));
   },
   async setTitle(memberId, title) {
     check(await sb.from('profiles').update({ title }).eq('id', memberId));

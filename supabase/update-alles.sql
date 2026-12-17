@@ -1,8 +1,9 @@
 -- ============================================================================
--- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 5)
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 6)
 -- Enthält alle Änderungen seit dem Grundschema (schema.sql):
 --   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
---   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin).
+--   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin),
+--   Kasse, Titel, Profilfotos, Geburtstage.
 -- Kann gefahrlos mehrfach ausgeführt werden. Einmalige Daten-Schritte
 -- (Katalog, Namensliste, Rollen) laufen nur beim ersten Mal.
 -- ============================================================================
@@ -107,11 +108,16 @@ begin
 end;
 $$;
 
+-- Geburtstag
+alter table public.profiles add column if not exists birthday date;
+alter table public.member_roster add column if not exists birthday date;
+
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
   code text;
   r public.member_roster%rowtype;
+  bday date;
   first_user boolean := not exists (select 1 from public.profiles);
 begin
   select invite_code into code from public.settings where id = 1;
@@ -123,14 +129,19 @@ begin
   if not found and not first_user then
     raise exception 'Name steht nicht auf der Mitgliederliste';
   end if;
-  insert into public.profiles (id, name, is_admin, is_super, is_passive, is_treasurer, title)
+  bday := coalesce(nullif(new.raw_user_meta_data->>'birthday', '')::date, r.birthday);
+  if bday is null and not first_user then
+    raise exception 'Bitte Geburtstag angeben';
+  end if;
+  insert into public.profiles (id, name, is_admin, is_super, is_passive, is_treasurer, title, birthday)
   values (new.id,
           coalesce(r.name, new.raw_user_meta_data->>'name', 'Mitglied'),
           coalesce(r.is_admin, false) or first_user,
           coalesce(r.is_super, false) or first_user,
           coalesce(r.is_passive, false),
           coalesce(r.is_treasurer, false),
-          r.title);
+          r.title,
+          bday);
   return new;
 end;
 $$;
@@ -245,6 +256,14 @@ begin
     insert into public.app_migrations (name) values ('uebertrag');
   end if;
 end $$;
+
+-- Bekannte Geburtstage (nur wo noch keiner eingetragen ist)
+update public.profiles p set birthday = b.d::date
+  from (values ('otto', '1998-08-01'), ('jan', '1998-08-31'), ('linus', '1999-10-05'), ('nico', '1998-03-07'), ('paniek', '1998-03-07'), ('nico staniek', '1998-03-07')) b(n, d)
+ where lower(p.name) = b.n and p.birthday is null;
+update public.member_roster r set birthday = b.d::date
+  from (values ('otto', '1998-08-01'), ('jan', '1998-08-31'), ('linus', '1999-10-05'), ('nico', '1998-03-07'), ('paniek', '1998-03-07'), ('nico staniek', '1998-03-07')) b(n, d)
+ where lower(r.name) = b.n and r.birthday is null;
 
 -- Ranglisten-Stand vor der App (darf jedes Mal aktualisiert werden)
 insert into public.history_stats (year, name, points, evenings) values
