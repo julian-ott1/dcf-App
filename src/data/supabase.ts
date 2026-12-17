@@ -38,7 +38,7 @@ export const supabaseBackend: Backend = {
     await sb.auth.signOut();
   },
   async load(): Promise<Snapshot> {
-    const [members, events, attendance, catalog, fines, placements, settings, roster, history] = await Promise.all([
+    const [members, events, attendance, catalog, fines, placements, settings, roster, history, teams] = await Promise.all([
       sb.from('profiles').select('*').order('name'),
       sb.from('events').select('*').order('date'),
       sb.from('attendance').select('event_id,member_id,status'),
@@ -48,6 +48,7 @@ export const supabaseBackend: Backend = {
       sb.rpc('get_settings').maybeSingle(),
       sb.from('member_roster').select('*').order('name'),
       sb.from('history_stats').select('year,name,points,evenings'),
+      sb.from('event_teams').select('event_id,member_id,team'),
     ]);
     return {
       members: check(members) ?? [],
@@ -59,6 +60,7 @@ export const supabaseBackend: Backend = {
       settings: check(settings) ?? { paypal_me: '', invite_code: '' },
       roster: roster.error ? undefined : roster.data,
       history: history.error ? [] : history.data,
+      teams: teams.error ? [] : teams.data,
     } as Snapshot;
   },
   async setAttendance(eventId, status) {
@@ -94,6 +96,10 @@ export const supabaseBackend: Backend = {
   },
   async setEventStatus(eventId, status) {
     check(await sb.from('events').update({ status }).eq('id', eventId));
+  },
+  async saveTeams(eventId, list) {
+    check(await sb.from('event_teams').delete().eq('event_id', eventId));
+    if (list?.length) check(await sb.from('event_teams').insert(list.map((t) => ({ ...t, event_id: eventId }))));
   },
   async setEventDouble(eventId, isDouble) {
     check(await sb.from('events').update({ is_double: isDouble }).eq('id', eventId));

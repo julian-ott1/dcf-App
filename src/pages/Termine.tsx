@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useApp } from '../state';
+import { TeamsCard } from '../components/Teams';
+import { WmType } from './Abend';
 import type { Nav } from '../nav';
 import { Avatar, Back, Header, Sheet } from '../components/ui';
 import { NextEventCard } from '../components/NextEventCard';
-import { eventLabel, isDouble, dayNum, fmtLong, monthShort, money, nextEvent, pointsFor, sortEvents, sum, todayISO, visibleFines, weekdayShort, participants } from '../util';
+import { wmNumber, eventLabel, isDouble, dayNum, fmtLong, monthShort, money, nextEvent, pointsFor, sortEvents, sum, todayISO, visibleFines, weekdayShort, participants } from '../util';
 
 export function TerminePage({ nav }: { nav: Nav }) {
   const { data, me } = useApp();
@@ -83,6 +85,9 @@ export function EventDetail({ id, nav }: { id: string; nav: Nav }) {
           </div>
         )}
       </div>
+      {me.is_admin && wmNumber(data, ev) != null && <WmType eventId={id} disabled={closed} />}
+
+      {isDouble(data, ev) && (closed ? places.length === 0 : true) && <TeamsCard ev={ev} />}
 
       {places.length > 0 && (
         <>

@@ -4,7 +4,8 @@ import { useApp } from '../state';
 import type { Nav } from '../nav';
 import type { CatalogItem, Member } from '../types';
 import { Avatar, Back, Seg, Sheet } from '../components/ui';
-import { isDouble, pointsFor, participants, fmtLong, groupCatalog, money, placeFee, sum } from '../util';
+import { TeamsCard } from '../components/Teams';
+import { teamsFor, isDouble, pointsFor, participants, fmtLong, groupCatalog, money, placeFee, sum } from '../util';
 
 export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
   const { data, me, api, run } = useApp();
@@ -59,6 +60,8 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
           )}
         </div>
       </div>
+
+      <WmType eventId={id} disabled={closed} />
 
       <Seg value={tab} onChange={setTab} options={[['strafen', 'Strafen'], ['platz', 'Platzierungen'], ['summe', 'Abrechnung']]} />
 
@@ -170,11 +173,11 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
   }, [saved]);
   const ev = data.events.find((e) => e.id === eventId)!;
   const dbl = isDouble(data, ev);
+  const teams = dbl ? teamsFor(data, ev).teams : [];
   const n = dbl ? Math.ceil(participants(data, eventId).length / 2) : participants(data, eventId).length;
   const counts: Record<number, number> = {};
   Object.values(places).forEach((p) => (counts[p] = (counts[p] ?? 0) + 1));
   const dupes = Object.entries(counts).filter(([, c]) => c > (dbl ? 2 : 1)).map(([p]) => p);
-  const single = dbl ? Object.entries(counts).filter(([, c]) => c === 1).map(([p]) => p) : [];
   const absent = (id: string) => (data.attendance.find((a) => a.event_id === eventId && a.member_id === id)?.status === 'dabei' ? 0 : 1);
   const sorted = [...participants(data, eventId)].sort((a, b) => (places[a.id] ?? 99) - (places[b.id] ?? 99) || absent(a.id) - absent(b.id) || a.name.localeCompare(b.name));
   const dirty = JSON.stringify(places) !== JSON.stringify(saved);
@@ -182,16 +185,38 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
 
   return (
     <>
-      <label className="card" style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 14 }}>
-        <input type="checkbox" checked={dbl} disabled={disabled} style={{ width: 22, height: 22 }} onChange={(e) => run(() => api.setEventDouble(eventId, e.target.checked))} />
-        <div><b>Doppel-WM</b><div className="muted small">Teams à 2 Spieler. Jede 3. Dart-WM ist automatisch angehakt.</div></div>
-      </label>
       {dbl ? (
-        <div className="banner">Doppel-WM: Beide Spieler eines Teams bekommen denselben Platz. Platz 1 = je 16 Punkte, Platz 2 = je 14, Platz 3 = je 12 … Die Platzierungsgebühr zahlt jeder Spieler nach dem Platz seines Teams.</div>
+        <div className="banner">Doppel-WM: Pro Team einen Platz wählen, beide Spieler bekommen ihn. Platz 1 = je 16 Punkte, Platz 2 = je 14, Platz 3 = je 12 … Die Platzierungsgebühr zahlt jeder Spieler nach dem Platz seines Teams.</div>
       ) : (
       <div className="banner">Platz 1 bis {n} manuell eintragen (Liga oder K.O.). Wer nicht dabei war, bleibt auf „–“ und bekommt 0 Punkte. Beim Speichern wird die Platzierungsgebühr automatisch als Strafe eingetragen (1. Platz 0 €, 2. Platz {money(placeFee(2))}, 3. Platz {money(placeFee(3))} …).</div>
       )}
-      <div className="list">
+      {dbl && <TeamsCard ev={ev} />}
+      {dbl && <div className="section-title">Team-Platzierungen</div>}
+      {dbl && (
+        <div className="list">
+          {teams.map((t, i) => {
+            const pl = places[t[0]];
+            return (
+              <div className="item" key={i}>
+                <b style={{ width: 28 }}>{i + 1}</b>
+                <div className="grow">
+                  <div className="title">{t.map((id) => data.members.find((m) => m.id === id)?.name).join(' & ')}</div>
+                  {pl ? <div className="sub">je {pointsFor(pl, true)} Pkt. · je {money(placeFee(pl))}</div> : null}
+                </div>
+                <select className="place-select" disabled={disabled} value={pl ?? ''} onChange={(e) => {
+                  const v = e.target.value;
+                  setPlaces((p) => { const c = { ...p }; t.forEach((id) => { if (v) c[id] = Number(v); else delete c[id]; }); return c; });
+                }}>
+                  <option value="">–</option>
+                  {Array.from({ length: teams.length }, (_, k) => k + 1).map((k) => <option key={k} value={k}>{k}.</option>)}
+                </select>
+              </div>
+            );
+          })}
+          {teams.length === 0 && <div className="item muted">Noch keine Teams (es braucht Zusagen).</div>}
+        </div>
+      )}
+      {!dbl && <div className="list">
         {sorted.map((m) => (
           <div className="item" key={m.id}>
             <Avatar name={m.name} />
@@ -215,10 +240,9 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
             </select>
           </div>
         ))}
-      </div>
+      </div>}
       {!dbl && dupes.length > 0 && <p className="error">Platz {dupes.join(', ')} ist doppelt vergeben (bei K.O. z. B. zwei 3. Plätze ist das okay).</p>}
       {dbl && dupes.length > 0 && <p className="error">Platz {dupes.join(', ')} hat mehr als 2 Spieler.</p>}
-      {dbl && single.length > 0 && <p className="error">Bei Platz {single.join(', ')} fehlt noch der Teampartner.</p>}
       {!disabled && (
         <button className="btn primary block" disabled={!dirty} onClick={() => run(() => api.savePlacements(eventId, Object.entries(places).map(([member_id, place]) => ({ member_id, place }))))}>
           {dirty ? 'Platzierungen speichern' : 'Gespeichert'}
@@ -298,5 +322,21 @@ function ForAllSheet({ item, eventId, onClose }: { item: CatalogItem; eventId: s
         Bei {payers.length} Personen eintragen ({money(payers.length * item.amount)})
       </button>
     </Sheet>
+  );
+}
+
+/** Einzel- oder Doppel-WM festlegen (Vorgabe: jede 3. ist Doppel) */
+export function WmType({ eventId, disabled }: { eventId: string; disabled?: boolean }) {
+  const { data, api, run } = useApp();
+  const ev = data.events.find((e) => e.id === eventId)!;
+  const dbl = isDouble(data, ev);
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <div className="seg" style={{ marginBottom: 4 }}>
+        <button className={!dbl ? 'on' : ''} disabled={disabled} onClick={() => run(() => api.setEventDouble(eventId, false))}>Einzel-WM</button>
+        <button className={dbl ? 'on' : ''} disabled={disabled} onClick={() => run(() => api.setEventDouble(eventId, true))}>Doppel-WM</button>
+      </div>
+      <div className="muted small" style={{ paddingLeft: 4 }}>{ev.is_double == null ? 'Automatisch: jede 3. Dart-WM ist eine Doppel-WM.' : 'Von Hand festgelegt.'}</div>
+    </div>
   );
 }

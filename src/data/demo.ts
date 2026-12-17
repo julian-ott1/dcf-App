@@ -126,6 +126,10 @@ export const demoBackend: Backend = {
           s.fines.push({ id: uid(), event_id: eventId, member_id: p.member_id, name: placeFeeName(p.place), amount: placeFee(p.place), created_at: new Date().toISOString(), paid: false, kind: 'platz' });
     }),
   setEventStatus: (eventId, status) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.status = status))),
+  saveTeams: (eventId, list) =>
+    mutate((s) => {
+      s.teams = (s.teams ?? []).filter((t) => t.event_id !== eventId).concat((list ?? []).map((t) => ({ ...t, event_id: eventId })));
+    }),
   setEventDouble: (eventId, d) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.is_double = d))),
   saveEvent: (ev) =>
     mutate((s) => {

@@ -159,3 +159,43 @@ export const slug = (name: string) =>
     .replace(/ß/g, 'ss')
     .replace(/[^a-z0-9]+/g, '.')
     .replace(/^\.+|\.+$/g, '');
+
+/** Punkteschnitt pro gespieltem Abend im Jahr des Abends, nur Abende VOR diesem Abend */
+export function averagesBefore(s: Snapshot, ev: ClubEvent) {
+  const year = parseDate(ev.date).getFullYear();
+  const prev = s.events.filter((e) => e.status === 'geschlossen' && e.date < ev.date && parseDate(e.date).getFullYear() === year);
+  const ids = new Set(prev.map((e) => e.id));
+  const dbl = new Set(prev.filter((e) => isDouble(s, e)).map((e) => e.id));
+  const out = new Map<string, { points: number; evenings: number; avg: number }>();
+  for (const m of s.members) {
+    const ps = s.placements.filter((p) => p.member_id === m.id && ids.has(p.event_id));
+    const points = ps.reduce((a, p) => a + pointsFor(p.place, dbl.has(p.event_id)), 0);
+    out.set(m.id, { points, evenings: ps.length, avg: ps.length ? points / ps.length : 0 });
+  }
+  return out;
+}
+
+/** Automatische Doppel-Teams: Bester mit Schlechtestem, Zweiter mit Vorletztem … (nur Zusagen) */
+export function autoTeams(s: Snapshot, ev: ClubEvent): string[][] {
+  const yes = s.attendance.filter((a) => a.event_id === ev.id && a.status === 'dabei').map((a) => a.member_id);
+  const pool = s.members.filter((m) => yes.includes(m.id));
+  const avg = averagesBefore(s, ev);
+  const sorted = [...pool].sort(
+    (a, b) => avg.get(b.id)!.avg - avg.get(a.id)!.avg || avg.get(b.id)!.points - avg.get(a.id)!.points || a.name.localeCompare(b.name),
+  );
+  const teams: string[][] = [];
+  for (let i = 0, j = sorted.length - 1; i <= j; i++, j--) teams.push(i === j ? [sorted[i].id] : [sorted[i].id, sorted[j].id]);
+  return teams;
+}
+
+/** Teams eines Abends: von Hand angepasst, sonst automatisch */
+export function teamsFor(s: Snapshot, ev: ClubEvent): { teams: string[][]; manual: boolean } {
+  const saved = (s.teams ?? []).filter((t) => t.event_id === ev.id);
+  if (!saved.length) return { teams: autoTeams(s, ev), manual: false };
+  const nums = [...new Set(saved.map((t) => t.team))].sort((a, b) => a - b);
+  const out = s.attendance.filter((a) => a.event_id === ev.id && a.status === 'abgesagt').map((a) => a.member_id);
+  return {
+    teams: nums.map((n) => saved.filter((t) => t.team === n && !out.includes(t.member_id)).map((t) => t.member_id)).filter((t) => t.length),
+    manual: true,
+  };
+}

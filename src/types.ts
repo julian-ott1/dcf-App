@@ -35,6 +35,7 @@ export type Fine = {
   kind?: 'strafe' | 'platz';
 };
 export type Placement = { event_id: string; member_id: string; place: number };
+export type TeamEntry = { event_id: string; member_id: string; team: number };
 export type HistoryRow = { year: number; name: string; points: number; evenings: number };
 export type RosterEntry = { name: string; is_admin: boolean; is_passive?: boolean };
 export type Settings = { paypal_me: string; invite_code: string };
@@ -54,6 +55,8 @@ export type Snapshot = {
   roster?: RosterEntry[];
   /** Ranglisten-Stand aus der Zeit vor der App (z. B. 2025, 2026) */
   history?: HistoryRow[];
+  /** von Hand angepasste Doppel-WM-Teams (sonst automatisch) */
+  teams?: TeamEntry[];
 };
 
 export interface Backend {
@@ -72,6 +75,7 @@ export interface Backend {
   savePlacements(eventId: string, placements: { member_id: string; place: number }[]): Promise<void>;
   setEventStatus(eventId: string, status: EventStatus): Promise<void>;
   setEventDouble(eventId: string, isDouble: boolean): Promise<void>;
+  saveTeams(eventId: string, teams: { member_id: string; team: number }[] | null): Promise<void>;
   saveEvent(ev: Omit<ClubEvent, 'id' | 'status'> & { id?: string }): Promise<void>;
   setAdmin(memberId: string, isAdmin: boolean): Promise<void>;
   setHidden(memberId: string, hidden: boolean): Promise<void>;
