@@ -118,3 +118,9 @@ input, select, textarea { font: inherit; color: var(--text); }
 .stat { background: var(--card); border-radius: 14px; padding: 12px 10px; display: flex; flex-direction: column; gap: 2px; }
 .stat b { font-size: 22px; }
 .stat span { color: var(--muted); font-size: 12px; }
+
+/* Zu-/Absagen am nächsten Termin */
+.rsvp-names { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 12px; }
+.rsvp { font-size: 16px; font-weight: 600; padding: 7px 12px; border-radius: 999px; }
+.rsvp.yes { background: rgba(95, 208, 104, 0.18); color: var(--green); }
+.rsvp.no { background: rgba(255, 107, 94, 0.16); color: var(--red); }

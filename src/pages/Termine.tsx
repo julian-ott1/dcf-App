@@ -19,7 +19,7 @@ export function TerminePage({ nav }: { nav: Nav }) {
 
   return (
     <>
-      <Header title="Termine" onAvatar={() => nav({ tab: 'mehr', view: 'profil' })} />
+      <Header title="Home" onAvatar={() => nav({ tab: 'mehr', view: 'profil' })} />
       {next && <NextEventCard ev={next} onOpen={() => nav({ tab: 'termine', view: 'event', id: next.id })} />}
       <BoardCard />
       <div className="row-between">
@@ -74,7 +74,7 @@ export function EventDetail({ id, nav }: { id: string; nav: Nav }) {
 
   return (
     <>
-      <Back onClick={() => nav({ tab: 'termine' })} label="Termine" />
+      <Back onClick={() => nav({ tab: 'termine' })} label="Home" />
       <div className="card hero">
         <span className="eyebrow">{eventLabel(data, ev)} · {closed ? 'abgeschlossen' : ev.status === 'laufend' ? 'läuft' : 'geplant'}</span>
         <div className="big-date">{fmtLong(ev.date)}</div>

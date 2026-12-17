@@ -9,7 +9,7 @@ import { SpielerDetail, StatistikPage, WmDetail } from './pages/Statistik';
 import { Einstellungen, Install, Kasse, MehrPage, Mitglieder, Profil } from './pages/Mehr';
 import { AbendPage } from './pages/Abend';
 import { DialogHost } from './components/dialog';
-import { ICalendar, IChart, IDartArrow, IList, IMore } from './components/Icons';
+import { IHome, IChart, IDartArrow, IList, IMore } from './components/Icons';
 
 export default function App() {
   const { api, userId, setUserId } = useBoot();
@@ -60,7 +60,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
       <DialogHost />
       <nav className="tabbar">
         <div className="tabbar-inner">
-          <T t="termine" label="Termine" icon={<ICalendar />} />
+          <T t="termine" label="Home" icon={<IHome />} />
           <T t="strafen" label="Strafen" icon={<IList />} />
           <button className={'tab tab-center ' + (route.tab === 'start' ? 'on' : '')} onClick={() => nav({ tab: 'start' })}>
             <span className="fab"><IDartArrow size={38} /></span>
