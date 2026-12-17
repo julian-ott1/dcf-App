@@ -38,7 +38,7 @@ export const supabaseBackend: Backend = {
     await sb.auth.signOut();
   },
   async load(): Promise<Snapshot> {
-    const [members, events, attendance, catalog, fines, placements, settings, roster, history, teams, cash] = await Promise.all([
+    const [members, events, attendance, catalog, fines, placements, settings, roster, history, teams, cash, posts, myVotes, voteResults] = await Promise.all([
       sb.from('profiles').select('*').order('name'),
       sb.from('events').select('*').order('date'),
       sb.from('attendance').select('event_id,member_id,status'),
@@ -50,6 +50,9 @@ export const supabaseBackend: Backend = {
       sb.from('history_stats').select('year,name,points,evenings'),
       sb.from('event_teams').select('*'),
       sb.from('cash_entries').select('id,date,amount,note').order('date'),
+      sb.from('board_posts').select('*').order('created_at', { ascending: false }).limit(50),
+      sb.from('wm_votes').select('event_id,member_id'),
+      sb.rpc('get_vote_results'),
     ]);
     return {
       members: check(members) ?? [],
@@ -62,6 +65,9 @@ export const supabaseBackend: Backend = {
       roster: roster.error ? undefined : roster.data,
       history: history.error ? [] : history.data,
       teams: teams.error ? [] : teams.data,
+      posts: posts.error ? [] : posts.data,
+      myVotes: myVotes.error ? [] : myVotes.data,
+      voteResults: voteResults.error ? [] : (voteResults.data as { event_id: string; member_id: string; votes: number | string }[]).map((r) => ({ ...r, votes: Number(r.votes) })),
       cash: cash.error ? [] : cash.data.map((c: { amount: number | string }) => ({ ...c, amount: Number(c.amount) })),
     } as Snapshot;
   },
@@ -145,6 +151,16 @@ export const supabaseBackend: Backend = {
     if (up.error) throw new Error(up.error.message);
     const url = sb.storage.from('avatars').getPublicUrl(`${id}.jpg`).data.publicUrl + '?v=' + Date.now();
     check(await sb.from('profiles').update({ avatar_url: url }).eq('id', id));
+  },
+  async addPost(text) {
+    check(await sb.from('board_posts').insert({ text, author_id: await myId() }));
+  },
+  async deletePost(id) {
+    check(await sb.from('board_posts').delete().eq('id', id));
+  },
+  async vote(eventId, memberId) {
+    const r = await sb.from('wm_votes').upsert({ event_id: eventId, voter_id: await myId(), member_id: memberId });
+    if (r.error) throw new Error('Abstimmen nicht möglich. Vielleicht ist die Abstimmung schon beendet.');
   },
   async setMyBirthday(birthday) {
     check(await sb.from('profiles').update({ birthday }).eq('id', await myId()));

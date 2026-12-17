@@ -1,9 +1,9 @@
 -- ============================================================================
--- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 6)
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 7)
 -- Enthält alle Änderungen seit dem Grundschema (schema.sql):
 --   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
 --   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin),
---   Kasse, Titel, Profilfotos, Geburtstage.
+--   Kasse, Titel, Profilfotos, Geburtstage, Schwarzes Brett + Abstimmung.
 -- Kann gefahrlos mehrfach ausgeführt werden. Einmalige Daten-Schritte
 -- (Katalog, Namensliste, Rollen) laufen nur beim ersten Mal.
 -- ============================================================================
@@ -291,5 +291,77 @@ create policy "dcf avatar aendern" on storage.objects for update to authenticate
   using (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
 create policy "dcf avatar loeschen" on storage.objects for delete to authenticated
   using (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
+
+-- ---------- Schwarzes Brett ----------
+create table if not exists public.board_posts (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null default auth.uid() references public.profiles on delete cascade,
+  text text not null check (length(trim(text)) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+alter table public.board_posts enable row level security;
+drop policy if exists "lesen" on public.board_posts;
+drop policy if exists "schreiben" on public.board_posts;
+drop policy if exists "loeschen" on public.board_posts;
+create policy "lesen" on public.board_posts for select to authenticated using (true);
+create policy "schreiben" on public.board_posts for insert to authenticated with check (author_id = auth.uid());
+-- eigene Notizen löschen; Admins dürfen alle löschen (z. B. unangemessene)
+create policy "loeschen" on public.board_posts for delete to authenticated using (author_id = auth.uid() or public.is_admin());
+
+-- ---------- Abstimmung „Spieler der WM“ (anonym, bis 2 Tage nach Abschluss) ----------
+alter table public.events add column if not exists closed_at timestamptz;
+update public.events set closed_at = (date + time) at time zone 'Europe/Berlin' where status = 'geschlossen' and closed_at is null;
+
+create or replace function public.set_closed_at() returns trigger
+language plpgsql as $$
+begin
+  if new.status = 'geschlossen' and old.status is distinct from 'geschlossen' then
+    new.closed_at := now();
+  elsif new.status <> 'geschlossen' then
+    new.closed_at := null;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists events_closed_at on public.events;
+create trigger events_closed_at before update of status on public.events
+  for each row execute function public.set_closed_at();
+
+create table if not exists public.wm_votes (
+  event_id uuid not null references public.events on delete cascade,
+  voter_id uuid not null default auth.uid() references public.profiles on delete cascade,
+  member_id uuid not null references public.profiles on delete cascade,
+  primary key (event_id, voter_id)
+);
+alter table public.wm_votes enable row level security;
+
+create or replace function public.vote_open(ev uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.events e
+                  where e.id = ev and e.status = 'geschlossen'
+                    and now() < coalesce(e.closed_at, (e.date + e.time) at time zone 'Europe/Berlin') + interval '2 days');
+$$;
+
+drop policy if exists "eigene stimme lesen" on public.wm_votes;
+drop policy if exists "abstimmen" on public.wm_votes;
+drop policy if exists "stimme aendern" on public.wm_votes;
+-- jeder sieht nur seine eigene Stimme (anonym)
+create policy "eigene stimme lesen" on public.wm_votes for select to authenticated using (voter_id = auth.uid());
+create policy "abstimmen" on public.wm_votes for insert to authenticated
+  with check (voter_id = auth.uid() and member_id <> auth.uid() and public.vote_open(event_id));
+create policy "stimme aendern" on public.wm_votes for update to authenticated
+  using (voter_id = auth.uid() and public.vote_open(event_id))
+  with check (voter_id = auth.uid() and member_id <> auth.uid() and public.vote_open(event_id));
+
+-- Ergebnis nur als Summe und erst nach Ende der Abstimmung
+create or replace function public.get_vote_results()
+returns table (event_id uuid, member_id uuid, votes bigint)
+language sql stable security definer set search_path = public as $$
+  select v.event_id, v.member_id, count(*) from public.wm_votes v
+   where not public.vote_open(v.event_id)
+   group by v.event_id, v.member_id;
+$$;
+revoke all on function public.get_vote_results() from public, anon;
+grant execute on function public.get_vote_results() to authenticated;
 
 select 'Update erfolgreich ✔' as ergebnis;

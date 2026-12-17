@@ -1,4 +1,4 @@
-import type { ClubEvent, Fine, Placement, Snapshot } from './types';
+import type { ClubEvent, Fine, Member, Placement, Snapshot } from './types';
 
 const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 export const money = (n: number) => eur.format(n);
@@ -247,4 +247,25 @@ export const daysToBirthday = (d: string, today = new Date()) => {
 export const nextAge = (d: string, today = new Date()) => {
   const next = new Date(today.getFullYear(), today.getMonth(), today.getDate() + daysToBirthday(d, today));
   return next.getFullYear() - Number(d.slice(0, 4));
+};
+
+/** Abstimmung „Spieler der WM“ läuft bis 2 Tage nach dem Abschließen */
+export const voteDeadline = (e: ClubEvent) => {
+  const start = e.closed_at ? new Date(e.closed_at) : new Date(`${e.date}T${e.time || '16:00'}`);
+  return new Date(start.getTime() + 2 * 86400000);
+};
+export const voteOpen = (e: ClubEvent, now = new Date()) => e.status === 'geschlossen' && now < voteDeadline(e);
+
+/** wer bei der Abstimmung wählbar ist: wer platziert wurde, sonst alle Teilnehmer */
+export const voteCandidates = (s: Snapshot, eventId: string) => {
+  const placed = new Set(s.placements.filter((p) => p.event_id === eventId).map((p) => p.member_id));
+  const list = placed.size ? s.members.filter((m) => placed.has(m.id)) : participants(s, eventId);
+  return list;
+};
+
+/** Gewinner einer beendeten Abstimmung (bei Gleichstand mehrere) */
+export const voteWinners = (s: Snapshot, eventId: string) => {
+  const rows = (s.voteResults ?? []).filter((r) => r.event_id === eventId);
+  const max = Math.max(0, ...rows.map((r) => r.votes));
+  return { max, members: max ? rows.filter((r) => r.votes === max).map((r) => s.members.find((m) => m.id === r.member_id)).filter((m): m is Member => !!m) : [] };
 };

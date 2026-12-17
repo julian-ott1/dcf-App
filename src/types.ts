@@ -13,6 +13,8 @@ export type ClubEvent = {
   guests?: string[] | null;
   /** Plätze der Gäste bei einer Einzel-WM (Name → Platz); Gäste fallen aus der Wertung */
   guest_places?: Record<string, number> | null;
+  /** Zeitpunkt des Abschließens (für die Abstimmung „Spieler der WM“) */
+  closed_at?: string | null;
 };
 export type RSVP = 'dabei' | 'abgesagt';
 export type Attendance = { event_id: string; member_id: string; status: RSVP };
@@ -40,6 +42,12 @@ export type Fine = {
 };
 export type Placement = { event_id: string; member_id: string; place: number };
 /** member_id = Mitglied, guest = Name eines Gastes */
+/** Notiz am Schwarzen Brett */
+export type BoardPost = { id: string; author_id: string; text: string; created_at: string };
+/** eigene Stimme bei „Spieler der WM“ (Stimmen der anderen bleiben geheim) */
+export type Vote = { event_id: string; member_id: string };
+/** Ergebnis einer beendeten Abstimmung */
+export type VoteResult = { event_id: string; member_id: string; votes: number };
 export type CashEntry = { id: string; date: string; amount: number; note: string };
 export type TeamEntry = { event_id: string; member_id?: string | null; guest?: string | null; team: number };
 export type HistoryRow = { year: number; name: string; points: number; evenings: number };
@@ -65,6 +73,12 @@ export type Snapshot = {
   teams?: TeamEntry[];
   /** Kassenbuch: Übertrag, Einzahlungen (+) und Ausgaben (−) */
   cash?: CashEntry[];
+  /** Schwarzes Brett */
+  posts?: BoardPost[];
+  /** meine Stimmen */
+  myVotes?: Vote[];
+  /** Ergebnisse beendeter Abstimmungen */
+  voteResults?: VoteResult[];
 };
 
 export interface Backend {
@@ -73,6 +87,10 @@ export interface Backend {
   signIn(name: string, password: string): Promise<void>;
   signUp(name: string, password: string, invite: string, birthday: string): Promise<void>;
   setMyBirthday(birthday: string): Promise<void>;
+  addPost(text: string): Promise<void>;
+  deletePost(id: string): Promise<void>;
+  /** Stimme für „Spieler der WM“ abgeben oder ändern */
+  vote(eventId: string, memberId: string): Promise<void>;
   signOut(): Promise<void>;
   load(): Promise<Snapshot>;
   setAttendance(eventId: string, status: RSVP | null): Promise<void>;

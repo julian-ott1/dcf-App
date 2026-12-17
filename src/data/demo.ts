@@ -1,5 +1,5 @@
-import type { Backend, CatalogItem, Snapshot } from '../types';
-import { generateDates, placeFee, placeFeeName } from '../util';
+import type { Backend, CatalogItem, Snapshot, Vote, VoteResult } from '../types';
+import { generateDates, placeFee, placeFeeName, voteOpen } from '../util';
 
 const KEY = 'dcf-demo-v3';
 const USER_KEY = 'dcf-demo-user';
@@ -51,7 +51,7 @@ const mem = new Map<string, string>();
 const store = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return mem.get(k) ?? null; } },
   set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { mem.set(k, v); } },
-  del: (k: string) => { try { store.del(k); } catch { mem.delete(k); } },
+  del: (k: string) => { try { localStorage.removeItem(k); } catch { mem.delete(k); } },
 };
 function read(): Snapshot {
   const raw = store.get(KEY);
@@ -90,7 +90,26 @@ export const demoBackend: Backend = {
   async signOut() {
     store.del(USER_KEY);
   },
-  load: async () => read(),
+  async load() {
+    const s = read() as Snapshot & { votesAll?: (Vote & { voter_id: string })[] };
+    const all = s.votesAll ?? [];
+    const results: VoteResult[] = [];
+    for (const e of s.events) {
+      if (e.status !== 'geschlossen' || voteOpen(e)) continue;
+      const count = new Map<string, number>();
+      all.filter((v) => v.event_id === e.id).forEach((v) => count.set(v.member_id, (count.get(v.member_id) ?? 0) + 1));
+      count.forEach((votes, member_id) => results.push({ event_id: e.id, member_id, votes }));
+    }
+    const { votesAll: _x, ...rest } = s;
+    return { ...rest, myVotes: all.filter((v) => v.voter_id === me()).map(({ event_id, member_id }) => ({ event_id, member_id })), voteResults: results };
+  },
+  addPost: (text) => mutate((s) => void (s.posts = [{ id: uid(), author_id: me()!, text, created_at: new Date().toISOString() }, ...(s.posts ?? [])])),
+  deletePost: (id) => mutate((s) => void (s.posts = (s.posts ?? []).filter((p) => p.id !== id))),
+  vote: (eventId, memberId) =>
+    mutate((s) => {
+      const x = s as Snapshot & { votesAll?: (Vote & { voter_id: string })[] };
+      x.votesAll = (x.votesAll ?? []).filter((v) => !(v.event_id === eventId && v.voter_id === me())).concat({ event_id: eventId, member_id: memberId, voter_id: me()! });
+    }),
   setAttendance: (eventId, status) =>
     mutate((s) => {
       const uidMe = me()!;
@@ -126,7 +145,7 @@ export const demoBackend: Backend = {
         if (placeFee(p.fee_place ?? p.place) > 0)
           s.fines.push({ id: uid(), event_id: eventId, member_id: p.member_id, name: placeFeeName(p.fee_place ?? p.place), amount: placeFee(p.fee_place ?? p.place), created_at: new Date().toISOString(), paid: false, kind: 'platz' });
     }),
-  setEventStatus: (eventId, status) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.status = status))),
+  setEventStatus: (eventId, status) => mutate((s) => s.events.forEach((e) => { if (e.id === eventId) { e.status = status; e.closed_at = status === 'geschlossen' ? new Date().toISOString() : null; } })),
   saveTeams: (eventId, list) =>
     mutate((s) => {
       s.teams = (s.teams ?? []).filter((t) => t.event_id !== eventId).concat(

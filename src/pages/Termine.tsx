@@ -5,6 +5,7 @@ import { WmType } from './Abend';
 import type { Nav } from '../nav';
 import { Avatar, Back, Header, Sheet } from '../components/ui';
 import { NextEventCard } from '../components/NextEventCard';
+import { BoardCard } from '../components/Board';
 import { guestKey, playerName, scoredPlace, wmNumber, eventLabel, isDouble, dayNum, fmtLong, monthShort, money, nextEvent, pointsFor, sortEvents, sum, todayISO, visibleFines, weekdayShort, participants } from '../util';
 
 export function TerminePage({ nav }: { nav: Nav }) {
@@ -20,6 +21,7 @@ export function TerminePage({ nav }: { nav: Nav }) {
     <>
       <Header title="Termine" onAvatar={() => nav({ tab: 'mehr', view: 'profil' })} />
       {next && <NextEventCard ev={next} onOpen={() => nav({ tab: 'termine', view: 'event', id: next.id })} />}
+      <BoardCard />
       <div className="row-between">
         <div className="section-title">{showPast ? 'Vergangen' : 'Danach'}</div>
         <button className="back" onClick={() => setShowPast(!showPast)}>{showPast ? 'Kommende' : 'Vergangene'}</button>
