@@ -39,7 +39,18 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
         <div className="muted">{fines.length} Strafen · {money(sum(fines))}</div>
         <div style={{ marginTop: 16 }}>
           {ev.status === 'geplant' && <button className="btn primary block" onClick={() => run(() => api.setEventStatus(id, 'laufend'))}>Abend starten</button>}
-          {ev.status === 'laufend' && <button className="btn green block" onClick={close}>Abend abschließen</button>}
+          {ev.status === 'laufend' && (
+            <>
+              <button className="btn green block" onClick={close}>Abend abschließen</button>
+              <button
+                className="btn block"
+                style={{ marginTop: 10 }}
+                onClick={async () => (await ask('Start zurücknehmen? Der Abend steht dann wieder auf „geplant“. Eingetragene Strafen und Platzierungen bleiben erhalten.', 'Zurücknehmen')) && run(() => api.setEventStatus(id, 'geplant'))}
+              >
+                Start zurücknehmen
+              </button>
+            </>
+          )}
           {closed && (
             <button className="btn block" onClick={async () => (await ask('Abend wieder öffnen? Strafen sind dann für Mitglieder wieder ausgeblendet.')) && run(() => api.setEventStatus(id, 'laufend'))}>
               Abend wieder öffnen
