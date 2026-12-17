@@ -63,7 +63,7 @@ function FineStats({ year, isAdmin }: { year: number; isAdmin: boolean }) {
   const perMember = data.members.map((m) => ({ m, fs: fines.filter((f) => f.member_id === m.id) })).sort((a, b) => sum(b.fs) - sum(a.fs));
   const max = Math.max(1, ...perMember.map((x) => sum(x.fs)));
   const perType = Object.entries(
-    fines.reduce<Record<string, { n: number; total: number }>>((acc, f) => {
+    fines.filter((f) => f.kind !== 'platz').reduce<Record<string, { n: number; total: number }>>((acc, f) => {
       acc[f.name] ??= { n: 0, total: 0 };
       acc[f.name].n++;
       acc[f.name].total += f.amount;

@@ -12,6 +12,8 @@ export type Fine = {
   amount: number;
   created_at: string;
   paid: boolean;
+  /** 'platz' = automatische Platzierungsgebühr, sonst Strafe aus dem Katalog */
+  kind?: 'strafe' | 'platz';
 };
 export type Placement = { event_id: string; member_id: string; place: number };
 export type Settings = { paypal_me: string; invite_code: string };

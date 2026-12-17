@@ -69,6 +69,11 @@ export function ranking(s: Snapshot, year: number) {
   return rows.sort((a, b) => b.points - a.points || b.wins - a.wins || a.member.name.localeCompare(b.member.name));
 }
 
+/** Platzierungsgebühr: Platz 1 = 0 €, Platz 2 = 0,50 €, Platz 3 = 1,00 € … */
+export const PLACE_FEE_STEP = 0.5;
+export const placeFee = (place: number) => Math.max(0, place - 1) * PLACE_FEE_STEP;
+export const placeFeeName = (place: number) => `Platzierung (${place}. Platz)`;
+
 export const sum = (fs: Fine[]) => fs.reduce((a, f) => a + Number(f.amount), 0);
 
 export const visibleFines = (s: Snapshot, isAdmin: boolean) => {

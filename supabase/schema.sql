@@ -21,7 +21,7 @@ insert into public.settings (id) values (1);
 create table public.events (
   id uuid primary key default gen_random_uuid(),
   date date not null,
-  time time not null default '18:00',
+  time time not null default '16:00',
   title text not null default 'Dartabend',
   status text not null default 'geplant' check (status in ('geplant','laufend','geschlossen'))
 );
@@ -47,6 +47,7 @@ create table public.fines (
   name text not null,
   amount numeric(8,2) not null,
   paid boolean not null default false,
+  kind text not null default 'strafe' check (kind in ('strafe','platz')),
   created_by uuid default auth.uid(),
   created_at timestamptz not null default now()
 );
@@ -139,7 +140,7 @@ create policy "admin" on public.placements for all to authenticated using (publi
 
 -- Feste Termine: Samstage im 4-Wochen-Rhythmus ab 02.01.2027 (13 Termine = ganzes Jahr 2027)
 insert into public.events (date, time)
-select d::date, '18:00' from generate_series('2027-01-02'::date, '2027-12-31'::date, interval '28 days') d;
+select d::date, '16:00' from generate_series('2027-01-02'::date, '2027-12-31'::date, interval '28 days') d;
 
 -- Beispiel-Strafenkatalog (später in der App anpassen)
 insert into public.fine_catalog (name, amount) values

@@ -42,7 +42,7 @@ function EventForm({ id, onClose }: { id?: string; onClose: () => void }) {
   const { data, api, run } = useApp();
   const ev = data.events.find((e) => e.id === id);
   const [date, setDate] = useState(ev?.date ?? todayISO());
-  const [time, setTime] = useState(ev?.time ?? '18:00');
+  const [time, setTime] = useState(ev?.time ?? '16:00');
   const [title, setTitle] = useState(ev?.title ?? 'Dartabend');
   return (
     <Sheet title={id ? 'Termin bearbeiten' : 'Neuer Termin'} onClose={onClose}>

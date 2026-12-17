@@ -4,7 +4,7 @@ import { useApp } from '../state';
 import type { Nav } from '../nav';
 import type { Member } from '../types';
 import { Avatar, Back, Seg, Sheet } from '../components/ui';
-import { fmtLong, money, sum } from '../util';
+import { fmtLong, money, placeFee, sum } from '../util';
 
 export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
   const { data, me, api, run } = useApp();
@@ -138,17 +138,18 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
   const counts: Record<number, number> = {};
   Object.values(places).forEach((p) => (counts[p] = (counts[p] ?? 0) + 1));
   const dupes = Object.entries(counts).filter(([, c]) => c > 1).map(([p]) => p);
-  const sorted = [...data.members].sort((a, b) => (places[a.id] ?? 99) - (places[b.id] ?? 99) || a.name.localeCompare(b.name));
+  const absent = (id: string) => (data.attendance.find((a) => a.event_id === eventId && a.member_id === id)?.status === 'dabei' ? 0 : 1);
+  const sorted = [...data.members].sort((a, b) => (places[a.id] ?? 99) - (places[b.id] ?? 99) || absent(a.id) - absent(b.id) || a.name.localeCompare(b.name));
   const dirty = JSON.stringify(places) !== JSON.stringify(saved);
 
   return (
     <>
-      <div className="banner">Platz 1 bis {n} manuell eintragen (Liga oder K.O.). Wer nicht dabei war, bleibt auf „–“.</div>
+      <div className="banner">Platz 1 bis {n} manuell eintragen (Liga oder K.O.). Wer nicht dabei war, bleibt auf „–“ und bekommt 0 Punkte. Beim Speichern wird die Platzierungsgebühr automatisch als Strafe eingetragen (1. Platz 0 €, 2. Platz {money(placeFee(2))}, 3. Platz {money(placeFee(3))} …).</div>
       <div className="list">
         {sorted.map((m) => (
           <div className="item" key={m.id}>
             <Avatar name={m.name} />
-            <div className="grow title">{m.name}</div>
+            <div className="grow"><div className="title" style={{ opacity: absent(m.id) && !places[m.id] ? 0.5 : 1 }}>{m.name}</div>{places[m.id] ? <div className="sub">{17 - places[m.id] > 0 ? 17 - places[m.id] : 0} Pkt. · {money(placeFee(places[m.id]))}</div> : null}</div>
             <select
               className="place-select"
               disabled={disabled}

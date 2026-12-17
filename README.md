@@ -34,7 +34,10 @@ Mobile Web-App (PWA) für den Dartclub Frohnhausen: Termine, Zu-/Absagen, Strafe
 5. Eingegangene Zahlungen unter **Strafen → Mitglied → als bezahlt markieren**
 
 ## Punkte für die Rangliste
-Platz 1 = 16 Punkte, Platz 2 = 15 … Platz 16 = 1 Punkt (anpassbar in `src/util.ts`, Funktion `pointsFor`).
+Platz 1 = 16 Punkte, Platz 2 = 15 … Platz 16 = 1 Punkt. Wer nicht dabei war, bekommt 0 Punkte.
+
+## Platzierungsgebühr
+Platz 1 = 0 €, jeder weitere Platz 0,50 € mehr (Platz 16 = 7,50 €). Wird beim Speichern der Platzierungen automatisch als Strafe eingetragen. Anpassbar in `src/util.ts` (`PLACE_FEE_STEP`).
 
 ## Entwicklung
 ```bash

@@ -1,7 +1,7 @@
 import type { Backend, CatalogItem, Snapshot } from '../types';
-import { generateDates } from '../util';
+import { generateDates, placeFee, placeFeeName } from '../util';
 
-const KEY = 'dcf-demo-v1';
+const KEY = 'dcf-demo-v2';
 const USER_KEY = 'dcf-demo-user';
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -22,7 +22,7 @@ const CATALOG: [string, number][] = [
 
 function seed(): Snapshot {
   const members = NAMES.map((name, i) => ({ id: uid(), name, is_admin: i < 5 }));
-  const events = generateDates().map((date) => ({ id: uid(), date, time: '18:00', title: 'Dartabend', status: 'geplant' as const }));
+  const events = generateDates().map((date) => ({ id: uid(), date, time: '16:00', title: 'Dartabend', status: 'geplant' as const }));
   const catalog: CatalogItem[] = CATALOG.map(([name, amount]) => ({ id: uid(), name, amount, active: true }));
   return {
     members,
@@ -109,6 +109,10 @@ export const demoBackend: Backend = {
   savePlacements: (eventId, list) =>
     mutate((s) => {
       s.placements = s.placements.filter((p) => p.event_id !== eventId).concat(list.map((p) => ({ ...p, event_id: eventId })));
+      s.fines = s.fines.filter((f) => !(f.event_id === eventId && f.kind === 'platz'));
+      for (const p of list)
+        if (placeFee(p.place) > 0)
+          s.fines.push({ id: uid(), event_id: eventId, member_id: p.member_id, name: placeFeeName(p.place), amount: placeFee(p.place), created_at: new Date().toISOString(), paid: false, kind: 'platz' });
     }),
   setEventStatus: (eventId, status) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.status = status))),
   saveEvent: (ev) =>

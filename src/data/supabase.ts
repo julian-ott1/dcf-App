@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Backend, Snapshot } from '../types';
-import { slug } from '../util';
+import { placeFee, placeFeeName, slug } from '../util';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -80,6 +80,12 @@ export const supabaseBackend: Backend = {
   async savePlacements(eventId, list) {
     check(await sb.from('placements').delete().eq('event_id', eventId));
     if (list.length) check(await sb.from('placements').insert(list.map((p) => ({ ...p, event_id: eventId }))));
+    // Platzierungsgebühren neu berechnen
+    check(await sb.from('fines').delete().match({ event_id: eventId, kind: 'platz' }));
+    const fees = list
+      .filter((p) => placeFee(p.place) > 0)
+      .map((p) => ({ event_id: eventId, member_id: p.member_id, name: placeFeeName(p.place), amount: placeFee(p.place), kind: 'platz' }));
+    if (fees.length) check(await sb.from('fines').insert(fees));
   },
   async setEventStatus(eventId, status) {
     check(await sb.from('events').update({ status }).eq('id', eventId));
