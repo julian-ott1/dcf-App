@@ -151,3 +151,4 @@ select d::date, '16:00' from generate_series('2027-01-02'::date, '2027-12-31'::d
 -- Namensliste + Registrierungsregel: siehe migration-2026-12-17-namensliste.sql
 -- Geräte-Konten: siehe migration-2026-12-17-geraete-konten.sql
 -- Passiv-Status: siehe migration-2026-12-17-passiv.sql
+-- Dart-WM/Doppel-WM/Historie: siehe migration-2026-12-17-dart-wm-historie.sql

@@ -33,7 +33,7 @@ const CATALOG: [string, number, string][] = [
 
 function seed(): Snapshot {
   const members = NAMES.map((name, i) => ({ id: uid(), name, is_admin: i < 5 }));
-  const events = generateDates().map((date) => ({ id: uid(), date, time: '16:00', title: 'Dartabend', status: 'geplant' as const }));
+  const events = generateDates().map((date) => ({ id: uid(), date, time: '16:00', title: 'Dart-WM', status: 'geplant' as const }));
   const catalog: CatalogItem[] = CATALOG.map(([name, amount, category], i) => ({ id: uid(), name, amount, active: true, category, for_all: category === A, sort: i }));
   return {
     members,
@@ -126,6 +126,7 @@ export const demoBackend: Backend = {
           s.fines.push({ id: uid(), event_id: eventId, member_id: p.member_id, name: placeFeeName(p.place), amount: placeFee(p.place), created_at: new Date().toISOString(), paid: false, kind: 'platz' });
     }),
   setEventStatus: (eventId, status) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.status = status))),
+  setEventDouble: (eventId, d) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.is_double = d))),
   saveEvent: (ev) =>
     mutate((s) => {
       if (ev.id) s.events = s.events.map((e) => (e.id === ev.id ? { ...e, ...ev, id: e.id } : e));

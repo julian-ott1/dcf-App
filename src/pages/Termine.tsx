@@ -3,7 +3,7 @@ import { useApp } from '../state';
 import type { Nav } from '../nav';
 import { Avatar, Back, Header, Sheet } from '../components/ui';
 import { NextEventCard } from '../components/NextEventCard';
-import { dayNum, fmtLong, monthShort, money, nextEvent, pointsFor, sortEvents, sum, todayISO, visibleFines, weekdayShort, participants } from '../util';
+import { eventLabel, isDouble, dayNum, fmtLong, monthShort, money, nextEvent, pointsFor, sortEvents, sum, todayISO, visibleFines, weekdayShort, participants } from '../util';
 
 export function TerminePage({ nav }: { nav: Nav }) {
   const { data, me } = useApp();
@@ -26,7 +26,7 @@ export function TerminePage({ nav }: { nav: Nav }) {
         {(showPast ? past : upcoming).map((e) => (
           <button className="item" key={e.id} onClick={() => nav({ tab: 'termine', view: 'event', id: e.id })}>
             <div className="date-badge"><b>{dayNum(e.date)}</b><span>{monthShort(e.date)}</span></div>
-            <div className="grow"><div className="title">{e.title}</div><div className="sub">{weekdayShort(e.date)}, {e.time} Uhr{e.status === 'geschlossen' ? ' · abgeschlossen' : ''}</div></div>
+            <div className="grow"><div className="title">{eventLabel(data, e)}</div><div className="sub">{weekdayShort(e.date)}, {e.time} Uhr{e.status === 'geschlossen' ? ' · abgeschlossen' : ''}</div></div>
             <span className="chev">›</span>
           </button>
         ))}
@@ -43,7 +43,7 @@ function EventForm({ id, onClose }: { id?: string; onClose: () => void }) {
   const ev = data.events.find((e) => e.id === id);
   const [date, setDate] = useState(ev?.date ?? todayISO());
   const [time, setTime] = useState(ev?.time ?? '16:00');
-  const [title, setTitle] = useState(ev?.title ?? 'Dartabend');
+  const [title, setTitle] = useState(ev?.title ?? 'Dart-WM');
   return (
     <Sheet title={id ? 'Termin bearbeiten' : 'Neuer Termin'} onClose={onClose}>
       <label className="field"><span>Titel</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
@@ -73,7 +73,7 @@ export function EventDetail({ id, nav }: { id: string; nav: Nav }) {
     <>
       <Back onClick={() => nav({ tab: 'termine' })} label="Termine" />
       <div className="card hero">
-        <span className="eyebrow">{ev.title} · {closed ? 'abgeschlossen' : ev.status === 'laufend' ? 'läuft' : 'geplant'}</span>
+        <span className="eyebrow">{eventLabel(data, ev)} · {closed ? 'abgeschlossen' : ev.status === 'laufend' ? 'läuft' : 'geplant'}</span>
         <div className="big-date">{fmtLong(ev.date)}</div>
         <div className="muted">{ev.time} Uhr</div>
         {me.is_admin && (
@@ -92,7 +92,7 @@ export function EventDetail({ id, nav }: { id: string; nav: Nav }) {
               <div className="item" key={p.member_id}>
                 <b style={{ width: 28 }}>{p.place}.</b>
                 <div className={'grow title ' + (p.member_id === me.id ? 'me' : '')}>{name(p.member_id)}</div>
-                <span className="muted">{closed ? `+${pointsFor(p.place)} Pkt.` : ''}</span>
+                <span className="muted">{closed ? `+${pointsFor(p.place, isDouble(data, ev))} Pkt.` : ''}</span>
               </div>
             ))}
           </div>

@@ -4,7 +4,7 @@ import { useApp } from '../state';
 import type { Nav } from '../nav';
 import type { CatalogItem, Member } from '../types';
 import { Avatar, Back, Seg, Sheet } from '../components/ui';
-import { participants, fmtLong, groupCatalog, money, placeFee, sum } from '../util';
+import { isDouble, pointsFor, participants, fmtLong, groupCatalog, money, placeFee, sum } from '../util';
 
 export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
   const { data, me, api, run } = useApp();
@@ -168,22 +168,34 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
   useEffect(() => {
     setPlaces(saved);
   }, [saved]);
-  const n = participants(data, eventId).length;
+  const ev = data.events.find((e) => e.id === eventId)!;
+  const dbl = isDouble(data, ev);
+  const n = dbl ? Math.ceil(participants(data, eventId).length / 2) : participants(data, eventId).length;
   const counts: Record<number, number> = {};
   Object.values(places).forEach((p) => (counts[p] = (counts[p] ?? 0) + 1));
-  const dupes = Object.entries(counts).filter(([, c]) => c > 1).map(([p]) => p);
+  const dupes = Object.entries(counts).filter(([, c]) => c > (dbl ? 2 : 1)).map(([p]) => p);
+  const single = dbl ? Object.entries(counts).filter(([, c]) => c === 1).map(([p]) => p) : [];
   const absent = (id: string) => (data.attendance.find((a) => a.event_id === eventId && a.member_id === id)?.status === 'dabei' ? 0 : 1);
   const sorted = [...participants(data, eventId)].sort((a, b) => (places[a.id] ?? 99) - (places[b.id] ?? 99) || absent(a.id) - absent(b.id) || a.name.localeCompare(b.name));
   const dirty = JSON.stringify(places) !== JSON.stringify(saved);
+  const teammate = (id: string) => (dbl && places[id] ? sorted.find((m) => m.id !== id && places[m.id] === places[id])?.name : undefined);
 
   return (
     <>
+      <label className="card" style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 14 }}>
+        <input type="checkbox" checked={dbl} disabled={disabled} style={{ width: 22, height: 22 }} onChange={(e) => run(() => api.setEventDouble(eventId, e.target.checked))} />
+        <div><b>Doppel-WM</b><div className="muted small">Teams à 2 Spieler. Jede 3. Dart-WM ist automatisch angehakt.</div></div>
+      </label>
+      {dbl ? (
+        <div className="banner">Doppel-WM: Beide Spieler eines Teams bekommen denselben Platz. Platz 1 = je 16 Punkte, Platz 2 = je 14, Platz 3 = je 12 … Die Platzierungsgebühr zahlt jeder Spieler nach dem Platz seines Teams.</div>
+      ) : (
       <div className="banner">Platz 1 bis {n} manuell eintragen (Liga oder K.O.). Wer nicht dabei war, bleibt auf „–“ und bekommt 0 Punkte. Beim Speichern wird die Platzierungsgebühr automatisch als Strafe eingetragen (1. Platz 0 €, 2. Platz {money(placeFee(2))}, 3. Platz {money(placeFee(3))} …).</div>
+      )}
       <div className="list">
         {sorted.map((m) => (
           <div className="item" key={m.id}>
             <Avatar name={m.name} />
-            <div className="grow"><div className="title" style={{ opacity: absent(m.id) && !places[m.id] ? 0.5 : 1 }}>{m.name}</div>{places[m.id] ? <div className="sub">{17 - places[m.id] > 0 ? 17 - places[m.id] : 0} Pkt. · {money(placeFee(places[m.id]))}</div> : null}</div>
+            <div className="grow"><div className="title" style={{ opacity: absent(m.id) && !places[m.id] ? 0.5 : 1 }}>{m.name}</div>{places[m.id] ? <div className="sub">{pointsFor(places[m.id], dbl)} Pkt. · {money(placeFee(places[m.id]))}{teammate(m.id) ? ` · Team mit ${teammate(m.id)}` : ''}</div> : null}</div>
             <select
               className="place-select"
               disabled={disabled}
@@ -199,12 +211,14 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
               }}
             >
               <option value="">–</option>
-              {Array.from({ length: n }, (_, i) => i + 1).map((i) => <option key={i} value={i}>{i}.</option>)}
+              {Array.from({ length: n }, (_, i) => i + 1).map((i) => <option key={i} value={i}>{dbl ? `Team ${i}.` : `${i}.`}</option>)}
             </select>
           </div>
         ))}
       </div>
-      {dupes.length > 0 && <p className="error">Platz {dupes.join(', ')} ist doppelt vergeben (bei K.O. z. B. zwei 3. Plätze ist das okay).</p>}
+      {!dbl && dupes.length > 0 && <p className="error">Platz {dupes.join(', ')} ist doppelt vergeben (bei K.O. z. B. zwei 3. Plätze ist das okay).</p>}
+      {dbl && dupes.length > 0 && <p className="error">Platz {dupes.join(', ')} hat mehr als 2 Spieler.</p>}
+      {dbl && single.length > 0 && <p className="error">Bei Platz {single.join(', ')} fehlt noch der Teampartner.</p>}
       {!disabled && (
         <button className="btn primary block" disabled={!dirty} onClick={() => run(() => api.savePlacements(eventId, Object.entries(places).map(([member_id, place]) => ({ member_id, place }))))}>
           {dirty ? 'Platzierungen speichern' : 'Gespeichert'}

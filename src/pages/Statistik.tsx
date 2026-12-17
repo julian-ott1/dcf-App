@@ -7,8 +7,8 @@ import { money, parseDate, ranking, sum, visibleFines } from '../util';
 
 export function StatistikPage({ nav }: { nav: Nav }) {
   const { data, me } = useApp();
-  const years = [...new Set(data.events.map((e) => parseDate(e.date).getFullYear()))].sort((a, b) => b - a);
-  const closedYears = years.filter((y) => data.events.some((e) => e.status === 'geschlossen' && parseDate(e.date).getFullYear() === y));
+  const years = [...new Set([...data.events.map((e) => parseDate(e.date).getFullYear()), ...(data.history ?? []).map((h) => h.year)])].sort((a, b) => b - a);
+  const closedYears = years.filter((y) => data.events.some((e) => e.status === 'geschlossen' && parseDate(e.date).getFullYear() === y) || (data.history ?? []).some((h) => h.year === y));
   const [year, setYear] = useState(closedYears[0] ?? years[years.length - 1] ?? new Date().getFullYear());
   const [v, setV] = useState<'rang' | 'strafen'>('rang');
 
@@ -30,23 +30,26 @@ function Rangliste({ year, meId }: { year: number; meId: string }) {
   const max = Math.max(1, ...rows.map((r) => r.points));
   const leader = rows[0];
   const played = data.events.filter((e) => e.status === 'geschlossen' && parseDate(e.date).getFullYear() === year).length;
-  if (!played) return <div className="card muted">Für {year} gibt es noch keine abgeschlossenen Abende.</div>;
+  const hasHist = (data.history ?? []).some((h) => h.year === year);
+  if (!played && !hasHist) return <div className="card muted">Für {year} gibt es noch keine abgeschlossenen Dart-WMs.</div>;
   return (
     <>
       <div className="card hero">
         <div className="row-between"><span className="eyebrow">Rangliste {year}</span><span style={{ color: 'var(--accent)' }}><ITrophy size={40} /></span></div>
-        <div className="big-date" style={{ fontSize: 34 }}>{leader.member.name}</div>
+        <div className="big-date" style={{ fontSize: 34 }}>{leader.name}</div>
         <b style={{ fontSize: 22 }}>{leader.points} Punkte</b>
-        <div className="muted small" style={{ marginTop: 8 }}>{played} Abend{played > 1 ? 'e' : ''} gespielt · Platz 1 = 16 Punkte, Platz 16 = 1 Punkt</div>
+        <div className="muted small" style={{ marginTop: 8 }}>
+          {played > 0 && `${played} Dart-WM${played > 1 ? 's' : ''} in der App`}{played > 0 && hasHist && ' · '}{hasHist && 'inkl. Stand vor der App'}
+        </div>
       </div>
       <div className="list">
         {rows.map((r, i) => (
-          <div className="item" key={r.member.id} style={{ alignItems: 'flex-start' }}>
+          <div className="item" key={r.key} style={{ alignItems: 'flex-start', opacity: r.former ? 0.6 : 1 }}>
             <span className="muted" style={{ width: 24, fontSize: 17, paddingTop: 1 }}>{i + 1}</span>
             <div className="grow">
-              <div className="row-between"><span className={'title ' + (r.member.id === meId ? 'me' : '')}>{r.member.name}{r.member.id === meId ? ' (du)' : ''}</span><b style={{ fontSize: 18 }}>{r.points}</b></div>
+              <div className="row-between"><span className={'title ' + (r.memberId === meId ? 'me' : '')}>{r.name}{r.memberId === meId ? ' (du)' : ''}{r.former ? ' (ehemalig)' : ''}</span><b style={{ fontSize: 18 }}>{r.points}</b></div>
               <div className="bar"><i style={{ width: `${(r.points / max) * 100}%` }} /></div>
-              <div className="sub">{r.evenings} {r.evenings === 1 ? "Abend" : "Abende"} · {r.wins} Siege{r.best ? ` · bester Platz ${r.best}` : ''}</div>
+              <div className="sub">{r.evenings} {r.evenings === 1 ? 'Abend' : 'Abende'} · Ø {r.evenings ? (r.points / r.evenings).toLocaleString('de-DE', { maximumFractionDigits: 1 }) : '0'}{r.wins ? ` · ${r.wins} Siege` : ''}</div>
             </div>
           </div>
         ))}

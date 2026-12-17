@@ -1,7 +1,15 @@
 /** is_hidden = Geräte-Konto (z. B. Tablet): darf als Admin eintragen, taucht aber nirgends als Mitglied auf */
 export type Member = { id: string; name: string; is_admin: boolean; is_hidden?: boolean; /** passiv: nimmt nicht an Abenden teil */ is_passive?: boolean };
 export type EventStatus = 'geplant' | 'laufend' | 'geschlossen';
-export type ClubEvent = { id: string; date: string; time: string; title: string; status: EventStatus };
+export type ClubEvent = {
+  id: string;
+  date: string;
+  time: string;
+  title: string;
+  status: EventStatus;
+  /** Doppel-WM (Teams à 2). null/undefined = automatisch: jede 3. Dart-WM */
+  is_double?: boolean | null;
+};
 export type RSVP = 'dabei' | 'abgesagt';
 export type Attendance = { event_id: string; member_id: string; status: RSVP };
 export type CatalogItem = {
@@ -27,6 +35,7 @@ export type Fine = {
   kind?: 'strafe' | 'platz';
 };
 export type Placement = { event_id: string; member_id: string; place: number };
+export type HistoryRow = { year: number; name: string; points: number; evenings: number };
 export type RosterEntry = { name: string; is_admin: boolean; is_passive?: boolean };
 export type Settings = { paypal_me: string; invite_code: string };
 
@@ -43,6 +52,8 @@ export type Snapshot = {
   settings: Settings;
   /** Namensliste: nur diese Namen dürfen sich registrieren */
   roster?: RosterEntry[];
+  /** Ranglisten-Stand aus der Zeit vor der App (z. B. 2025, 2026) */
+  history?: HistoryRow[];
 };
 
 export interface Backend {
@@ -60,6 +71,7 @@ export interface Backend {
   deleteCatalogItem(id: string): Promise<void>;
   savePlacements(eventId: string, placements: { member_id: string; place: number }[]): Promise<void>;
   setEventStatus(eventId: string, status: EventStatus): Promise<void>;
+  setEventDouble(eventId: string, isDouble: boolean): Promise<void>;
   saveEvent(ev: Omit<ClubEvent, 'id' | 'status'> & { id?: string }): Promise<void>;
   setAdmin(memberId: string, isAdmin: boolean): Promise<void>;
   setHidden(memberId: string, hidden: boolean): Promise<void>;

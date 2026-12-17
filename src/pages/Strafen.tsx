@@ -4,7 +4,7 @@ import { useApp } from '../state';
 import type { Nav } from '../nav';
 import type { CatalogItem } from '../types';
 import { Avatar, Back, Header, Seg, Sheet } from '../components/ui';
-import { CATEGORIES, dayNum, fmtLong, fmtShort, monthShort, money, paypalLink, sortEvents, sum, visibleFines, groupCatalog } from '../util';
+import { eventLabel, CATEGORIES, dayNum, fmtLong, fmtShort, monthShort, money, paypalLink, sortEvents, sum, visibleFines, groupCatalog } from '../util';
 
 type View = 'uebersicht' | 'buch' | 'katalog';
 
@@ -63,7 +63,7 @@ function Book({ nav }: { nav: Nav }) {
         return (
           <button className="item" key={e.id} onClick={() => nav({ tab: 'termine', view: 'event', id: e.id })}>
             <div className="date-badge"><b>{dayNum(e.date)}</b><span>{monthShort(e.date)}</span></div>
-            <div className="grow"><div className="title">{e.title}</div><div className="sub">{fs.length} Strafen{e.status !== 'geschlossen' ? ' · noch nicht abgeschlossen' : ''}</div></div>
+            <div className="grow"><div className="title">{eventLabel(data, e)}</div><div className="sub">{fs.length} Strafen{e.status !== 'geschlossen' ? ' · noch nicht abgeschlossen' : ''}</div></div>
             <span className="amount">{money(sum(fs))}</span>
             <span className="chev">›</span>
           </button>

@@ -3,7 +3,7 @@ import type { Nav } from '../nav';
 import { Header } from '../components/ui';
 import { NextEventCard } from '../components/NextEventCard';
 import { ICheck, IDart, IWallet } from '../components/Icons';
-import { fmtLong, lastClosedEvent, money, nextEvent, paypalLink, sortEvents, sum, visibleFines } from '../util';
+import { eventLabel, fmtLong, lastClosedEvent, money, nextEvent, paypalLink, sortEvents, sum, visibleFines } from '../util';
 
 export function StartPage({ nav }: { nav: Nav }) {
   const { data, me } = useApp();
@@ -64,9 +64,9 @@ function LastEvening({ id, nav }: { id: string; nav: Nav }) {
   const medals = ['🥇', '🥈', '🥉'];
   return (
     <>
-      <div className="section-title">Letzter Dartabend</div>
+      <div className="section-title">Letzte Dart-WM</div>
       <button className="list" style={{ width: '100%', textAlign: 'left' }} onClick={() => nav({ tab: 'termine', view: 'event', id })}>
-        <div className="item"><div className="grow"><div className="title">{fmtLong(ev.date)}</div><div className="sub">Abgeschlossen</div></div><span className="chev">›</span></div>
+        <div className="item"><div className="grow"><div className="title">{eventLabel(data, ev)}</div><div className="sub">{fmtLong(ev.date)} · abgeschlossen</div></div><span className="chev">›</span></div>
         {top.map((p) => (
           <div className="item" key={p.member_id}><span style={{ fontSize: 22 }}>{medals[p.place - 1] ?? p.place}</span><div className="grow title">{name(p.member_id)}</div><span className="muted">Platz {p.place}</span></div>
         ))}

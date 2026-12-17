@@ -49,24 +49,55 @@ export function lastClosedEvent(s: Snapshot): ClubEvent | undefined {
   return sortEvents(s.events).filter((e) => e.status === 'geschlossen').pop();
 }
 
-/** Punkte pro Abend: Platz 1 = 16 Punkte ... Platz 16 = 1 Punkt */
-export const pointsFor = (place: number) => Math.max(0, 17 - place);
+/** Punkte pro Abend. Einzel: Platz 1 = 16 … Platz 16 = 1. Doppel-WM (Teams): Platz 1 = 16, Platz 2 = 14 … (je Spieler) */
+export const pointsFor = (place: number, double = false) => Math.max(0, double ? 18 - 2 * place : 17 - place);
 
-export function ranking(s: Snapshot, year: number) {
-  const closed = new Set(
-    s.events.filter((e) => e.status === 'geschlossen' && parseDate(e.date).getFullYear() === year).map((e) => e.id),
-  );
-  const rows = s.members.filter((m) => !m.is_passive || s.placements.some((p) => p.member_id === m.id && closed.has(p.event_id))).map((m) => {
-    const ps = s.placements.filter((p: Placement) => p.member_id === m.id && closed.has(p.event_id));
-    return {
-      member: m,
-      points: ps.reduce((a, p) => a + pointsFor(p.place), 0),
-      evenings: ps.length,
-      wins: ps.filter((p) => p.place === 1).length,
-      best: ps.length ? Math.min(...ps.map((p) => p.place)) : null,
-    };
-  });
-  return rows.sort((a, b) => b.points - a.points || b.wins - a.wins || a.member.name.localeCompare(b.member.name));
+const isWm = (e: ClubEvent) => /^(Dart-WM|Dartabend)$/i.test(e.title);
+/** Laufende Nummer der Dart-WM (1. Dart-WM = 02.01.2027) */
+export const wmNumber = (s: Snapshot, e: ClubEvent) => {
+  if (!isWm(e)) return null;
+  return sortEvents(s.events).filter(isWm).findIndex((x) => x.id === e.id) + 1;
+};
+export const isDouble = (s: Snapshot, e: ClubEvent) => {
+  if (e.is_double != null) return e.is_double;
+  const n = wmNumber(s, e);
+  return n != null && n % 3 === 0;
+};
+export const eventLabel = (s: Snapshot, e: ClubEvent) => {
+  const n = wmNumber(s, e);
+  if (n == null) return e.title;
+  return `${n}. ${isDouble(s, e) ? 'Doppel-WM' : 'Dart-WM'}`;
+};
+
+export type RankRow = { key: string; name: string; memberId?: string; points: number; evenings: number; wins: number; best: number | null; former?: boolean };
+
+export function ranking(s: Snapshot, year: number): RankRow[] {
+  const closedEvents = s.events.filter((e) => e.status === 'geschlossen' && parseDate(e.date).getFullYear() === year);
+  const closed = new Set(closedEvents.map((e) => e.id));
+  const dbl = new Set(closedEvents.filter((e) => isDouble(s, e)).map((e) => e.id));
+  const hist = (s.history ?? []).filter((h) => h.year === year);
+  const histFor = (name: string) => hist.find((h) => h.name.toLowerCase() === name.toLowerCase());
+  const rows: RankRow[] = s.members
+    .filter((m) => !m.is_passive || histFor(m.name) || s.placements.some((p) => p.member_id === m.id && closed.has(p.event_id)))
+    .map((m) => {
+      const ps = s.placements.filter((p: Placement) => p.member_id === m.id && closed.has(p.event_id));
+      const h = histFor(m.name);
+      return {
+        key: m.id,
+        name: m.name,
+        memberId: m.id,
+        points: ps.reduce((a, p) => a + pointsFor(p.place, dbl.has(p.event_id)), 0) + (h?.points ?? 0),
+        evenings: ps.length + (h?.evenings ?? 0),
+        wins: ps.filter((p) => p.place === 1).length,
+        best: ps.length ? Math.min(...ps.map((p) => p.place)) : null,
+      };
+    });
+  // ehemalige Mitglieder / noch nicht registrierte aus der Historie
+  for (const h of hist)
+    if (!s.members.some((m) => m.name.toLowerCase() === h.name.toLowerCase()))
+      rows.push({ key: 'h-' + h.name, name: h.name, points: h.points, evenings: h.evenings, wins: 0, best: null, former: !(s.roster ?? []).some((r) => r.name.toLowerCase() === h.name.toLowerCase()) });
+  if (!closedEvents.length && !hist.length) return rows.map((r) => r);
+  return rows.sort((a, b) => b.points - a.points || b.wins - a.wins || a.name.localeCompare(b.name));
 }
 
 /** Platzierungsgebühr: Platz 1 = 0 €, Platz 2 = 0,50 €, Platz 3 = 1,00 € … */

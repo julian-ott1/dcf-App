@@ -1,6 +1,6 @@
 import { useApp } from '../state';
 import type { ClubEvent } from '../types';
-import { daysUntil, fmtLong, inDays, initials } from '../util';
+import { eventLabel, daysUntil, fmtLong, inDays, initials } from '../util';
 import { ICheck, IX } from './Icons';
 
 export function NextEventCard({ ev, onOpen }: { ev: ClubEvent; onOpen?: () => void }) {
@@ -16,7 +16,7 @@ export function NextEventCard({ ev, onOpen }: { ev: ClubEvent; onOpen?: () => vo
   return (
     <div className="card hero">
       <div className="row-between">
-        <span className="eyebrow">{live ? 'Läuft gerade' : 'Nächster Dartabend'}</span>
+        <span className="eyebrow">{live ? 'Läuft · ' : ''}{eventLabel(data, ev)}</span>
         <span className="pill">{live ? 'live' : inDays(daysUntil(ev.date))}</span>
       </div>
       <div className="big-date" onClick={onOpen}>{fmtLong(ev.date)}</div>
