@@ -49,16 +49,17 @@ function Rangliste({ year, meId, nav }: { year: number; meId: string; nav: Nav }
           {played > 0 && `${played} Dart-WM${played > 1 ? 's' : ''} in der App`}{played > 0 && hasHist && ' · '}{hasHist && 'inkl. Stand vor der App'}
         </div>
       </div>
+      <p className="muted small">Der Balken zeigt die Punkte im Vergleich zum Ersten (voller Balken = Spitzenreiter). Tippe einen Namen an für die Details.</p>
       <div className="list">
         {rows.map((r, i) => (
-          <button className="item" key={r.key} disabled={!r.memberId} onClick={() => r.memberId && nav({ tab: 'statistik', view: 'spieler', id: `${r.memberId}:${year}` })} style={{ alignItems: 'flex-start', opacity: r.former ? 0.6 : 1, width: '100%', textAlign: 'left' }}>
+          <button className="item" key={r.key} onClick={() => nav({ tab: 'statistik', view: 'spieler', id: `${r.memberId ?? 'h-' + r.name}:${year}` })} style={{ alignItems: 'flex-start', opacity: r.former ? 0.6 : 1, width: '100%', textAlign: 'left' }}>
             <span className="muted" style={{ width: 24, fontSize: 17, paddingTop: 1 }}>{i + 1}</span>
             <div className="grow">
               <div className="row-between"><span className={'title ' + (r.memberId === meId ? 'me' : '')}>{r.memberId ? withTitle(data.members.find((m) => m.id === r.memberId)!) : r.name}{r.memberId === meId ? ' · du' : ''}{r.former ? ' (ehemalig)' : ''}</span><b style={{ fontSize: 18 }}>{r.points}</b></div>
               <div className="bar"><i style={{ width: `${(r.points / max) * 100}%` }} /></div>
               <div className="sub">{r.evenings} {r.evenings === 1 ? 'Abend' : 'Abende'} · Ø {r.evenings ? (r.points / r.evenings).toLocaleString('de-DE', { maximumFractionDigits: 1 }) : '0'}{r.wins ? ` · ${r.wins} Siege` : ''}</div>
             </div>
-            {r.memberId && <span className="chev" style={{ alignSelf: 'center' }}>›</span>}
+            <span className="chev" style={{ alignSelf: 'center' }}>›</span>
           </button>
         ))}
       </div>
@@ -212,6 +213,7 @@ export function SpielerDetail({ id, nav }: { id: string; nav: Nav }) {
   const [memberId, y] = id.split(':');
   const [year, setYear] = useState(Number(y) || new Date().getFullYear());
   const m = data.members.find((x) => x.id === memberId);
+  if (!m && memberId.startsWith('h-')) return <HistoryPlayer name={memberId.slice(2)} nav={nav} />;
   if (!m) return <Back onClick={() => nav({ tab: 'statistik' })} label="Statistik" />;
 
   const years = [...new Set(data.events.filter((e) => e.status === 'geschlossen').map((e) => parseDate(e.date).getFullYear()))].sort((a, b) => b - a);
@@ -313,5 +315,34 @@ function PlaceChart({ rows }: { rows: { label: string; place: number | null }[] 
         ))}
       </svg>
     </div>
+  );
+}
+
+/** Spieler, die nur im Stand vor der App vorkommen (ehemalig oder noch nicht registriert) */
+function HistoryPlayer({ name, nav }: { name: string; nav: Nav }) {
+  const { data } = useApp();
+  const rows = (data.history ?? []).filter((h) => h.name.toLowerCase() === name.toLowerCase()).sort((a, b) => b.year - a.year);
+  const onRoster = (data.roster ?? []).some((r) => r.name.toLowerCase() === name.toLowerCase());
+  return (
+    <>
+      <Back onClick={() => nav({ tab: 'statistik' })} label="Statistik" />
+      <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+        <Avatar name={name} size={64} />
+        <div className="grow">
+          <div style={{ fontSize: 22, fontWeight: 700 }}>{name}</div>
+          <div className="muted">{onRoster ? 'Noch nicht in der App registriert' : 'Ehemaliges Mitglied'}</div>
+        </div>
+      </div>
+      <p className="muted small">Aus der Zeit vor der App gibt es nur die Jahressummen, keine einzelnen WMs.{onRoster ? ' Sobald er sich registriert, erscheinen hier auch seine Platzierungen je WM.' : ''}</p>
+      <div className="list">
+        {rows.map((h) => (
+          <div className="item" key={h.year}>
+            <div className="grow"><div className="title">{h.year}</div><div className="sub">{h.evenings} {h.evenings === 1 ? 'Abend' : 'Abende'} · Ø {h.evenings ? (h.points / h.evenings).toLocaleString('de-DE', { maximumFractionDigits: 1 }) : '0'} Punkte</div></div>
+            <b>{h.points} P</b>
+          </div>
+        ))}
+        {!rows.length && <div className="item muted">Keine Daten.</div>}
+      </div>
+    </>
   );
 }
