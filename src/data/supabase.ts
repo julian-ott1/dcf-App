@@ -84,14 +84,15 @@ export const supabaseBackend: Backend = {
   async deleteCatalogItem(id) {
     check(await sb.from('fine_catalog').delete().eq('id', id));
   },
-  async savePlacements(eventId, list) {
+  async savePlacements(eventId, list, guestPlaces) {
+    if (guestPlaces) check(await sb.from('events').update({ guest_places: guestPlaces }).eq('id', eventId));
     check(await sb.from('placements').delete().eq('event_id', eventId));
-    if (list.length) check(await sb.from('placements').insert(list.map((p) => ({ ...p, event_id: eventId }))));
+    if (list.length) check(await sb.from('placements').insert(list.map((p) => ({ member_id: p.member_id, place: p.place, event_id: eventId }))));
     // Platzierungsgebühren neu berechnen
     check(await sb.from('fines').delete().match({ event_id: eventId, kind: 'platz' }));
     const fees = list
-      .filter((p) => placeFee(p.place) > 0)
-      .map((p) => ({ event_id: eventId, member_id: p.member_id, name: placeFeeName(p.place), amount: placeFee(p.place), kind: 'platz' }));
+      .filter((p) => placeFee(p.fee_place ?? p.place) > 0)
+      .map((p) => ({ event_id: eventId, member_id: p.member_id, name: placeFeeName(p.fee_place ?? p.place), amount: placeFee(p.fee_place ?? p.place), kind: 'platz' }));
     if (fees.length) check(await sb.from('fines').insert(fees));
   },
   async setEventStatus(eventId, status) {

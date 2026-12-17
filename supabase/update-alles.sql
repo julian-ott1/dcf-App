@@ -1,5 +1,5 @@
 -- ============================================================================
--- DCF App: GESAMT-UPDATE (Stand 17.12.2026)
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 2)
 -- Enthält alle Änderungen seit dem Grundschema (schema.sql):
 --   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
 --   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin).
@@ -23,6 +23,7 @@ alter table public.fines add column if not exists kind text not null default 'st
 
 alter table public.events add column if not exists is_double boolean;
 alter table public.events add column if not exists guests text[];
+alter table public.events add column if not exists guest_places jsonb;
 alter table public.events alter column title set default 'Dart-WM';
 update public.events set title = 'Dart-WM' where title = 'Dartabend';
 
@@ -142,13 +143,11 @@ drop policy if exists "eigene zusage" on public.attendance;
 create policy "eigene zusage" on public.attendance for all to authenticated
   using (member_id = auth.uid() or public.is_super()) with check (member_id = auth.uid() or public.is_super());
 
--- Admins (nicht Super): Strafen an offenen Abenden vergeben und wieder löschen
+-- Admins (nicht Super): nur Strafen an offenen Abenden vergeben (Löschen und bezahlt nur Super-Admin)
 drop policy if exists "admin vergeben" on public.fines;
 drop policy if exists "admin loeschen" on public.fines;
 create policy "admin vergeben" on public.fines for insert to authenticated with check (
   public.is_admin() and exists (select 1 from public.events e where e.id = event_id and e.status <> 'geschlossen'));
-create policy "admin loeschen" on public.fines for delete to authenticated using (
-  public.is_admin() and kind = 'strafe' and exists (select 1 from public.events e where e.id = event_id and e.status <> 'geschlossen'));
 
 -- ---------- Einmalige Daten ----------
 do $$

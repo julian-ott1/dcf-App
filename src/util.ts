@@ -74,6 +74,7 @@ export type RankRow = { key: string; name: string; memberId?: string; points: nu
 export function ranking(s: Snapshot, year: number): RankRow[] {
   const closedEvents = s.events.filter((e) => e.status === 'geschlossen' && parseDate(e.date).getFullYear() === year);
   const closed = new Set(closedEvents.map((e) => e.id));
+  const evById = new Map(closedEvents.map((e) => [e.id, e]));
   const dbl = new Set(closedEvents.filter((e) => isDouble(s, e)).map((e) => e.id));
   const hist = (s.history ?? []).filter((h) => h.year === year);
   const histFor = (name: string) => hist.find((h) => h.name.toLowerCase() === name.toLowerCase());
@@ -86,7 +87,7 @@ export function ranking(s: Snapshot, year: number): RankRow[] {
         key: m.id,
         name: m.name,
         memberId: m.id,
-        points: ps.reduce((a, p) => a + pointsFor(p.place, dbl.has(p.event_id)), 0) + (h?.points ?? 0),
+        points: ps.reduce((a, p) => a + pointsFor(scoredPlace(s, evById.get(p.event_id)!, p.place), dbl.has(p.event_id)), 0) + (h?.points ?? 0),
         evenings: ps.length + (h?.evenings ?? 0),
         wins: ps.filter((p) => p.place === 1).length,
         best: ps.length ? Math.min(...ps.map((p) => p.place)) : null,
@@ -169,7 +170,7 @@ export function averagesBefore(s: Snapshot, ev: ClubEvent) {
   const out = new Map<string, { points: number; evenings: number; avg: number }>();
   for (const m of s.members) {
     const ps = s.placements.filter((p) => p.member_id === m.id && ids.has(p.event_id));
-    const points = ps.reduce((a, p) => a + pointsFor(p.place, dbl.has(p.event_id)), 0);
+    const points = ps.reduce((a, p) => a + pointsFor(scoredPlace(s, prev.find((e) => e.id === p.event_id)!, p.place), dbl.has(p.event_id)), 0);
     out.set(m.id, { points, evenings: ps.length, avg: ps.length ? points / ps.length : 0 });
   }
   return out;
@@ -210,3 +211,10 @@ export const isGuestKey = (k: string) => k.startsWith('gast:');
 /** Anzeigename für Mitglieds-ID oder Gast-Schlüssel */
 export const playerName = (s: Snapshot, k: string) =>
   isGuestKey(k) ? `${k.slice(5)} (Gast)` : (s.accounts ?? s.members).find((m) => m.id === k)?.name ?? '?';
+
+/** Platz in der Wertung: Gäste vor einem Mitglied zählen nicht (Einzel-WM). Doppel-WM: unverändert */
+export const scoredPlace = (s: Snapshot, ev: ClubEvent, place: number) => {
+  if (isDouble(s, ev)) return place;
+  const gp = Object.values(ev.guest_places ?? {});
+  return place - gp.filter((g) => g < place).length;
+};

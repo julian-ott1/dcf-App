@@ -81,14 +81,14 @@ function TeamEditor({ ev, onClose }: { ev: ClubEvent; onClose: () => void }) {
 }
 
 /** Gastspieler für diesen Abend (nur für die Teams, keine Punkte/Strafen) */
-function Guests({ ev }: { ev: ClubEvent }) {
+export function Guests({ ev }: { ev: ClubEvent }) {
   const { api, run } = useApp();
   const [name, setName] = useState('');
   const guests = ev.guests ?? [];
   return (
     <div className="card" style={{ marginTop: 12 }}>
       <b>Gastspieler</b>
-      <div className="muted small" style={{ margin: '4px 0 10px' }}>Nur für diesen Abend. Füllt automatisch ein Team ohne Partner auf, bekommt keine Punkte und keine Strafen.</div>
+      <div className="muted small" style={{ margin: '4px 0 10px' }}>Nur für diesen Abend. Bekommt keine Punkte, keine Strafen und keine Gebühr. Bei einer Doppel-WM füllt er automatisch ein Team ohne Partner auf.</div>
       {guests.map((g) => (
         <div key={g} className="row-between" style={{ padding: '6px 0' }}>
           <span>{g}</span>

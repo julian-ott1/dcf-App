@@ -11,6 +11,8 @@ export type ClubEvent = {
   is_double?: boolean | null;
   /** Gastspieler nur für diesen Abend (keine Punkte, keine Strafen) */
   guests?: string[] | null;
+  /** Plätze der Gäste bei einer Einzel-WM (Name → Platz); Gäste fallen aus der Wertung */
+  guest_places?: Record<string, number> | null;
 };
 export type RSVP = 'dabei' | 'abgesagt';
 export type Attendance = { event_id: string; member_id: string; status: RSVP };
@@ -75,7 +77,8 @@ export interface Backend {
   setFinesPaid(ids: string[], paid: boolean): Promise<void>;
   saveCatalogItem(item: Omit<CatalogItem, 'id'> & { id?: string }): Promise<void>;
   deleteCatalogItem(id: string): Promise<void>;
-  savePlacements(eventId: string, placements: { member_id: string; place: number }[]): Promise<void>;
+  /** fee_place = Platz in der Wertung (ohne Gäste), bestimmt die Gebühr */
+  savePlacements(eventId: string, placements: { member_id: string; place: number; fee_place?: number }[], guestPlaces?: Record<string, number>): Promise<void>;
   setEventStatus(eventId: string, status: EventStatus): Promise<void>;
   setEventDouble(eventId: string, isDouble: boolean): Promise<void>;
   /** ids: Mitglieds-ID oder 'gast:Name' */

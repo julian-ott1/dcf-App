@@ -4,8 +4,8 @@ import { useApp } from '../state';
 import type { Nav } from '../nav';
 import type { CatalogItem, Member } from '../types';
 import { Avatar, Back, Seg, Sheet } from '../components/ui';
-import { TeamsCard } from '../components/Teams';
-import { isGuestKey, playerName, teamsFor, isDouble, pointsFor, participants, fmtLong, groupCatalog, money, placeFee, sum } from '../util';
+import { Guests, TeamsCard } from '../components/Teams';
+import { guestKey, isGuestKey, playerName, teamsFor, isDouble, pointsFor, participants, fmtLong, groupCatalog, money, placeFee, sum } from '../util';
 
 export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
   const { data, me, api, run } = useApp();
@@ -99,7 +99,7 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
               <div className="item" key={f.id}>
                 <div className="grow"><div className="title">{data.members.find((m) => m.id === f.member_id)?.name}</div><div className="sub">{f.name}</div></div>
                 <span className="amount" style={{ fontSize: 16 }}>{money(f.amount)}</span>
-                {!closed && (me.is_super || f.kind !== 'platz') && <button className="btn danger sm" onClick={() => run(() => api.deleteFine(f.id))}>✕</button>}
+                {!closed && me.is_super && <button className="btn danger sm" onClick={() => run(() => api.deleteFine(f.id))}>✕</button>}
               </div>
             ))}
             {fines.length === 0 && <div className="item muted">Noch keine Strafen.</div>}
@@ -118,7 +118,7 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
 }
 
 function FinePicker({ member, eventId, onClose }: { member: Member; eventId: string; onClose: () => void }) {
-  const { data, api, run } = useApp();
+  const { data, me, api, run } = useApp();
   const [flash, setFlash] = useState<string | null>(null);
   const mine = data.fines.filter((f) => f.event_id === eventId && f.member_id === member.id);
   const add = (itemId: string) => {
@@ -151,7 +151,7 @@ function FinePicker({ member, eventId, onClose }: { member: Member; eventId: str
               <div className="item" key={f.id}>
                 <div className="grow">{f.name}</div>
                 <span>{money(f.amount)}</span>
-                <button className="btn danger sm" onClick={() => run(() => api.deleteFine(f.id))}>✕</button>
+                {me.is_super && <button className="btn danger sm" onClick={() => run(() => api.deleteFine(f.id))}>✕</button>}
               </div>
             ))}
           </div>
@@ -164,8 +164,12 @@ function FinePicker({ member, eventId, onClose }: { member: Member; eventId: str
 function Placements({ eventId, disabled }: { eventId: string; disabled: boolean }) {
   const { data, api, run } = useApp();
   const saved = useMemo(
-    () => Object.fromEntries(data.placements.filter((p) => p.event_id === eventId).map((p) => [p.member_id, p.place])),
-    [data.placements, eventId],
+    () => {
+      const e = data.events.find((x) => x.id === eventId);
+      const g = isDouble(data, e!) ? {} : Object.fromEntries(Object.entries(e?.guest_places ?? {}).map(([n, pl]) => [guestKey(n), pl]));
+      return { ...Object.fromEntries(data.placements.filter((p) => p.event_id === eventId).map((p) => [p.member_id, p.place])), ...g };
+    },
+    [data.placements, data.events, eventId],
   );
   const [places, setPlaces] = useState<Record<string, number>>(saved);
   useEffect(() => {
@@ -174,14 +178,16 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
   const ev = data.events.find((e) => e.id === eventId)!;
   const dbl = isDouble(data, ev);
   const teams = dbl ? teamsFor(data, ev).teams : [];
-  const n = dbl ? Math.ceil(participants(data, eventId).length / 2) : participants(data, eventId).length;
+  const guestRows = dbl ? [] : (ev.guests ?? []).map((g) => ({ id: guestKey(g), name: `${g} (Gast)` }));
+  const n = dbl ? Math.ceil(participants(data, eventId).length / 2) : participants(data, eventId).length + guestRows.length;
+  /** Platz in der Wertung: vor dem Spieler platzierte Gäste zählen nicht */
+  const scored = (pl: number) => pl - Object.entries(places).filter(([k, x]) => isGuestKey(k) && x < pl).length;
   const counts: Record<number, number> = {};
   Object.values(places).forEach((p) => (counts[p] = (counts[p] ?? 0) + 1));
   const dupes = Object.entries(counts).filter(([, c]) => c > (dbl ? 2 : 1)).map(([p]) => p);
   const absent = (id: string) => (data.attendance.find((a) => a.event_id === eventId && a.member_id === id)?.status === 'dabei' ? 0 : 1);
-  const sorted = [...participants(data, eventId)].sort((a, b) => (places[a.id] ?? 99) - (places[b.id] ?? 99) || absent(a.id) - absent(b.id) || a.name.localeCompare(b.name));
+  const sorted = [...participants(data, eventId), ...guestRows].sort((a, b) => (places[a.id] ?? 99) - (places[b.id] ?? 99) || absent(a.id) - absent(b.id) || a.name.localeCompare(b.name));
   const dirty = JSON.stringify(places) !== JSON.stringify(saved);
-  const teammate = (id: string) => (dbl && places[id] ? sorted.find((m) => m.id !== id && places[m.id] === places[id])?.name : undefined);
 
   return (
     <>
@@ -216,11 +222,12 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
           {teams.length === 0 && <div className="item muted">Noch keine Teams (es braucht Zusagen).</div>}
         </div>
       )}
+      {!dbl && <Guests ev={ev} />}
       {!dbl && <div className="list">
         {sorted.map((m) => (
           <div className="item" key={m.id}>
             <Avatar name={m.name} />
-            <div className="grow"><div className="title" style={{ opacity: absent(m.id) && !places[m.id] ? 0.5 : 1 }}>{m.name}</div>{places[m.id] ? <div className="sub">{pointsFor(places[m.id], dbl)} Pkt. · {money(placeFee(places[m.id]))}{teammate(m.id) ? ` · Team mit ${teammate(m.id)}` : ''}</div> : null}</div>
+            <div className="grow"><div className="title" style={{ opacity: !isGuestKey(m.id) && absent(m.id) && !places[m.id] ? 0.5 : 1 }}>{m.name}</div>{places[m.id] ? <div className="sub">{isGuestKey(m.id) ? 'Gast · keine Wertung, keine Gebühr' : `${pointsFor(scored(places[m.id]))} Pkt. · ${money(placeFee(scored(places[m.id])))}${scored(places[m.id]) !== places[m.id] ? ` · zählt als ${scored(places[m.id])}.` : ''}`}</div> : null}</div>
             <select
               className="place-select"
               disabled={disabled}
@@ -244,7 +251,11 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
       {!dbl && dupes.length > 0 && <p className="error">Platz {dupes.join(', ')} ist doppelt vergeben (bei K.O. z. B. zwei 3. Plätze ist das okay).</p>}
       {dbl && dupes.length > 0 && <p className="error">Platz {dupes.join(', ')} hat mehr als 2 Spieler.</p>}
       {!disabled && (
-        <button className="btn primary block" disabled={!dirty} onClick={() => run(() => api.savePlacements(eventId, Object.entries(places).filter(([k]) => !isGuestKey(k)).map(([member_id, place]) => ({ member_id, place }))))}>
+        <button className="btn primary block" disabled={!dirty} onClick={() => run(() => api.savePlacements(
+          eventId,
+          Object.entries(places).filter(([k]) => !isGuestKey(k)).map(([member_id, place]) => ({ member_id, place, fee_place: dbl ? place : scored(place) })),
+          dbl ? undefined : Object.fromEntries(Object.entries(places).filter(([k]) => isGuestKey(k)).map(([k, pl]) => [k.slice(5), pl])),
+        ))}>
           {dirty ? 'Platzierungen speichern' : 'Gespeichert'}
         </button>
       )}

@@ -117,13 +117,14 @@ export const demoBackend: Backend = {
       else s.catalog.push({ ...item, id: uid() });
     }),
   deleteCatalogItem: (id) => mutate((s) => void (s.catalog = s.catalog.filter((c) => c.id !== id))),
-  savePlacements: (eventId, list) =>
+  savePlacements: (eventId, list, guestPlaces) =>
     mutate((s) => {
-      s.placements = s.placements.filter((p) => p.event_id !== eventId).concat(list.map((p) => ({ ...p, event_id: eventId })));
+      if (guestPlaces) s.events.forEach((e) => e.id === eventId && (e.guest_places = guestPlaces));
+      s.placements = s.placements.filter((p) => p.event_id !== eventId).concat(list.map((p) => ({ member_id: p.member_id, place: p.place, event_id: eventId })));
       s.fines = s.fines.filter((f) => !(f.event_id === eventId && f.kind === 'platz'));
       for (const p of list)
-        if (placeFee(p.place) > 0)
-          s.fines.push({ id: uid(), event_id: eventId, member_id: p.member_id, name: placeFeeName(p.place), amount: placeFee(p.place), created_at: new Date().toISOString(), paid: false, kind: 'platz' });
+        if (placeFee(p.fee_place ?? p.place) > 0)
+          s.fines.push({ id: uid(), event_id: eventId, member_id: p.member_id, name: placeFeeName(p.fee_place ?? p.place), amount: placeFee(p.fee_place ?? p.place), created_at: new Date().toISOString(), paid: false, kind: 'platz' });
     }),
   setEventStatus: (eventId, status) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.status = status))),
   saveTeams: (eventId, list) =>

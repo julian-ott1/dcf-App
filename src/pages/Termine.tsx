@@ -5,7 +5,7 @@ import { WmType } from './Abend';
 import type { Nav } from '../nav';
 import { Avatar, Back, Header, Sheet } from '../components/ui';
 import { NextEventCard } from '../components/NextEventCard';
-import { wmNumber, eventLabel, isDouble, dayNum, fmtLong, monthShort, money, nextEvent, pointsFor, sortEvents, sum, todayISO, visibleFines, weekdayShort, participants } from '../util';
+import { guestKey, playerName, scoredPlace, wmNumber, eventLabel, isDouble, dayNum, fmtLong, monthShort, money, nextEvent, pointsFor, sortEvents, sum, todayISO, visibleFines, weekdayShort, participants } from '../util';
 
 export function TerminePage({ nav }: { nav: Nav }) {
   const { data, me } = useApp();
@@ -61,7 +61,6 @@ export function EventDetail({ id, nav }: { id: string; nav: Nav }) {
   const [edit, setEdit] = useState(false);
   const ev = data.events.find((e) => e.id === id);
   if (!ev) return <Back onClick={() => nav({ tab: 'termine' })} />;
-  const name = (mid: string) => data.members.find((m) => m.id === mid)?.name ?? '?';
   const att = data.attendance.filter((a) => a.event_id === id);
   const places = data.placements.filter((p) => p.event_id === id).sort((a, b) => a.place - b.place);
   const fines = visibleFines(data, me.is_admin).filter((f) => f.event_id === id);
@@ -93,13 +92,18 @@ export function EventDetail({ id, nav }: { id: string; nav: Nav }) {
         <>
           <div className="section-title">Platzierungen</div>
           <div className="list">
-            {places.map((p) => (
-              <div className="item" key={p.member_id}>
-                <b style={{ width: 28 }}>{p.place}.</b>
-                <div className={'grow title ' + (p.member_id === me.id ? 'me' : '')}>{name(p.member_id)}</div>
-                <span className="muted">{closed ? `+${pointsFor(p.place, isDouble(data, ev))} Pkt.` : ''}</span>
-              </div>
-            ))}
+            {[
+              ...places.map((p) => ({ key: p.member_id, place: p.place, guest: false })),
+              ...(isDouble(data, ev) ? [] : Object.entries(ev.guest_places ?? {}).map(([g, pl]) => ({ key: guestKey(g), place: pl, guest: true }))),
+            ]
+              .sort((a, b) => a.place - b.place)
+              .map((p) => (
+                <div className="item" key={p.key}>
+                  <b style={{ width: 28 }}>{p.place}.</b>
+                  <div className={'grow title ' + (p.key === me.id ? 'me' : '')} style={{ opacity: p.guest ? 0.6 : 1 }}>{playerName(data, p.key)}</div>
+                  <span className="muted">{p.guest ? 'keine Wertung' : closed ? `+${pointsFor(scoredPlace(data, ev, p.place), isDouble(data, ev))} Pkt.` : ''}</span>
+                </div>
+              ))}
           </div>
         </>
       )}
