@@ -15,3 +15,13 @@ export const ILink = ({ size }: P) => (<svg {...s(size)}><path d="M10 14a4 4 0 0
 export const IBook = ({ size }: P) => (<svg {...s(size)}><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z" /><path d="M5 17a3 3 0 013-3h11" /></svg>);
 export const ITrophy = ({ size }: P) => (<svg {...s(size)}><path d="M8 4h8v6a4 4 0 01-8 0zM8 6H4a3 3 0 003 4M16 6h4a3 3 0 01-3 4M12 14v4M8 21h8M10 18h4" /></svg>);
 export const IHome = ({ size }: P) => (<svg {...s(size)}><path d="M3 11l9-7 9 7M5 10v10h14V10" /></svg>);
+export const IDartArrow = ({ size }: P) => (
+  <svg width={size ?? 26} height={size ?? 26} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2.5 21.5L7 17" strokeWidth={1.6} />
+    <path d="M7 17l5.5-5.5" strokeWidth={3.6} />
+    <path d="M8.6 17.2l-1.8-1.8M10.2 15.6l-1.8-1.8M11.8 14l-1.8-1.8" stroke="#1b5ea8" strokeWidth={1.1} />
+    <path d="M12.5 11.5L16 8" strokeWidth={1.6} />
+    <path d="M15.6 8.4L15 2.2l4.4 3.2z" fill="currentColor" strokeWidth={0.8} />
+    <path d="M15.6 8.4l6.2.6-3.2-4.4z" fill="currentColor" strokeWidth={0.8} />
+  </svg>
+);
