@@ -308,13 +308,20 @@ function ForAllSheet({ item, eventId, onClose }: { item: CatalogItem; eventId: s
   const initial = present.length ? present : placed.length ? placed : participants(data, eventId).map((m) => m.id);
   const [who, setWho] = useState<Set<string>>(new Set(initial));
   const [thrower, setThrower] = useState('');
+  const isHf = /high\s*-?\s*finish/i.test(item.name);
+  const is180 = /180/.test(item.name);
+  const [score, setScore] = useState('');
+  const scoreNum = Number(score);
+  const scoreOk = !isHf || (Number.isInteger(scoreNum) && scoreNum >= 100 && scoreNum <= 170);
   const payers = participants(data, eventId).filter((m) => who.has(m.id) && m.id !== thrower);
   const throwerName = data.members.find((m) => m.id === thrower)?.name;
   const toggle = (id: string) => setWho((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const save = () =>
     run(async () => {
-      const it = { ...item, name: throwerName ? `${item.name} (${throwerName})` : item.name };
+      const label = isHf ? `${item.name} ${scoreNum}` : item.name;
+      const it = { ...item, name: throwerName ? `${label} (${throwerName})` : label };
       for (const m of payers) await api.addFine(eventId, m.id, it);
+      if (thrower && (isHf || is180)) await api.addThrow(eventId, thrower, isHf ? 'hf' : '180', isHf ? scoreNum : null);
     }).then(onClose);
   return (
     <Sheet title={`${item.name} · ${money(item.amount)} pro Person`} onClose={onClose}>
@@ -323,13 +330,18 @@ function ForAllSheet({ item, eventId, onClose }: { item: CatalogItem; eventId: s
           <option value="">– bitte wählen –</option>
           {participants(data, eventId).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select></label>
+      {isHf && (
+        <label className="field"><span>Wie hoch war das Finish? (100–170)</span>
+          <input className="input" type="number" inputMode="numeric" min={100} max={170} placeholder="z. B. 121" value={score} onChange={(e) => setScore(e.target.value)} />
+        </label>
+      )}
       <div className="muted small" style={{ marginBottom: 8 }}>Anwesend. Alle außer dem Werfer zahlen:</div>
       <div className="chips" style={{ flexWrap: 'wrap' }}>
         {participants(data, eventId).map((m) => (
           <button key={m.id} className={'chip ' + (who.has(m.id) && m.id !== thrower ? 'on' : '')} style={{ padding: '7px 12px', textDecoration: m.id === thrower ? 'line-through' : 'none' }} disabled={m.id === thrower} onClick={() => toggle(m.id)}>{m.name}</button>
         ))}
       </div>
-      <button className="btn primary block" disabled={!thrower || !payers.length} onClick={save}>
+      <button className="btn primary block" disabled={!thrower || !payers.length || !score && isHf || !scoreOk} onClick={save}>
         Bei {payers.length} Personen eintragen ({money(payers.length * item.amount)})
       </button>
     </Sheet>

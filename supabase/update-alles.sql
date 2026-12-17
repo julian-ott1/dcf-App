@@ -1,9 +1,9 @@
 -- ============================================================================
--- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 9)
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 10)
 -- Enthält alle Änderungen seit dem Grundschema (schema.sql):
 --   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
 --   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin),
---   Kasse, Titel, Profilfotos, Geburtstage, Schwarzes Brett + Abstimmung, Live-Link.
+--   Kasse, Titel, Profilfotos, Geburtstage, Schwarzes Brett + Abstimmung, Live-Link, Rekorde (180er, High Finish).
 -- Kann gefahrlos mehrfach ausgeführt werden. Einmalige Daten-Schritte
 -- (Katalog, Namensliste, Rollen) laufen nur beim ersten Mal.
 -- ============================================================================
@@ -381,5 +381,24 @@ end;
 $$;
 revoke all on function public.set_live_url(uuid, text) from public, anon;
 grant execute on function public.set_live_url(uuid, text) to authenticated;
+
+-- ---------- Rekorde: 180er und High Finishes ----------
+create table if not exists public.throws (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events on delete cascade,
+  member_id uuid not null references public.profiles on delete cascade,
+  kind text not null check (kind in ('180', 'hf')),
+  score int check (score is null or score between 2 and 170),
+  created_at timestamptz not null default now()
+);
+alter table public.throws enable row level security;
+drop policy if exists "lesen" on public.throws;
+drop policy if exists "admin eintragen" on public.throws;
+drop policy if exists "super" on public.throws;
+create policy "lesen" on public.throws for select to authenticated using (true);
+-- Admins tragen am offenen Abend ein (wie Strafen), Super-Admins dürfen alles (auch löschen)
+create policy "admin eintragen" on public.throws for insert to authenticated with check (
+  public.is_admin() and exists (select 1 from public.events e where e.id = event_id and e.status <> 'geschlossen'));
+create policy "super" on public.throws for all to authenticated using (public.is_super()) with check (public.is_super());
 
 select 'Update erfolgreich ✔' as ergebnis;

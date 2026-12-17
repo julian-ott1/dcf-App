@@ -116,6 +116,9 @@ export const demoBackend: Backend = {
       s.attendance = s.attendance.filter((a) => !(a.event_id === eventId && a.member_id === uidMe));
       if (status) s.attendance.push({ event_id: eventId, member_id: uidMe, status });
     }),
+  addThrow: (eventId, memberId, kind, score) =>
+    mutate((s) => void (s.throws = [...(s.throws ?? []), { id: uid(), event_id: eventId, member_id: memberId, kind, score, created_at: new Date().toISOString() }])),
+  deleteThrow: (id) => mutate((s) => void (s.throws = (s.throws ?? []).filter((t) => t.id !== id))),
   addFine: (eventId, memberId, item) =>
     mutate((s) =>
       s.fines.push({

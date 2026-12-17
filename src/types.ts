@@ -50,6 +50,8 @@ export type BoardPost = { id: string; author_id: string; text: string; created_a
 export type Vote = { event_id: string; member_id: string };
 /** Ergebnis einer beendeten Abstimmung */
 export type VoteResult = { event_id: string; member_id: string; votes: number };
+/** geworfene 180 bzw. High Finish (für Rekorde) */
+export type Throw = { id: string; event_id: string; member_id: string; kind: '180' | 'hf'; score: number | null; created_at: string };
 export type CashEntry = { id: string; date: string; amount: number; note: string };
 export type TeamEntry = { event_id: string; member_id?: string | null; guest?: string | null; team: number };
 export type HistoryRow = { year: number; name: string; points: number; evenings: number };
@@ -77,6 +79,8 @@ export type Snapshot = {
   cash?: CashEntry[];
   /** Schwarzes Brett */
   posts?: BoardPost[];
+  /** 180er und High Finishes */
+  throws?: Throw[];
   /** meine Stimmen */
   myVotes?: Vote[];
   /** Ergebnisse beendeter Abstimmungen */
@@ -97,6 +101,9 @@ export interface Backend {
   load(): Promise<Snapshot>;
   setAttendance(eventId: string, status: RSVP | null): Promise<void>;
   addFine(eventId: string, memberId: string, item: CatalogItem): Promise<void>;
+  /** 180 oder High Finish für die Rekorde festhalten */
+  addThrow(eventId: string, memberId: string, kind: '180' | 'hf', score: number | null): Promise<void>;
+  deleteThrow(id: string): Promise<void>;
   deleteFine(id: string): Promise<void>;
   setFinesPaid(ids: string[], paid: boolean): Promise<void>;
   saveCatalogItem(item: Omit<CatalogItem, 'id'> & { id?: string }): Promise<void>;

@@ -38,7 +38,7 @@ export const supabaseBackend: Backend = {
     await sb.auth.signOut();
   },
   async load(): Promise<Snapshot> {
-    const [members, events, attendance, catalog, fines, placements, settings, roster, history, teams, cash, posts, myVotes, voteResults] = await Promise.all([
+    const [members, events, attendance, catalog, fines, placements, settings, roster, history, teams, cash, posts, myVotes, voteResults, throws] = await Promise.all([
       sb.from('profiles').select('*').order('name'),
       sb.from('events').select('*').order('date'),
       sb.from('attendance').select('event_id,member_id,status'),
@@ -53,6 +53,7 @@ export const supabaseBackend: Backend = {
       sb.from('board_posts').select('*').order('created_at', { ascending: false }).limit(50),
       sb.from('wm_votes').select('event_id,member_id'),
       sb.rpc('get_vote_results'),
+      sb.from('throws').select('*').order('created_at'),
     ]);
     return {
       members: check(members) ?? [],
@@ -66,6 +67,7 @@ export const supabaseBackend: Backend = {
       history: history.error ? [] : history.data,
       teams: teams.error ? [] : teams.data,
       posts: posts.error ? [] : posts.data,
+      throws: throws.error ? [] : throws.data,
       myVotes: myVotes.error ? [] : myVotes.data,
       voteResults: voteResults.error ? [] : (voteResults.data as { event_id: string; member_id: string; votes: number | string }[]).map((r) => ({ ...r, votes: Number(r.votes) })),
       cash: cash.error ? [] : cash.data.map((c: { amount: number | string }) => ({ ...c, amount: Number(c.amount) })),
@@ -78,6 +80,12 @@ export const supabaseBackend: Backend = {
   },
   async addFine(eventId, memberId, item) {
     check(await sb.from('fines').insert({ event_id: eventId, member_id: memberId, name: item.name, amount: item.amount }));
+  },
+  async addThrow(eventId, memberId, kind, score) {
+    check(await sb.from('throws').insert({ event_id: eventId, member_id: memberId, kind, score }));
+  },
+  async deleteThrow(id) {
+    check(await sb.from('throws').delete().eq('id', id));
   },
   async deleteFine(id) {
     check(await sb.from('fines').delete().eq('id', id));

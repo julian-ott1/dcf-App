@@ -4,29 +4,30 @@ import type { Nav } from '../nav';
 import { Avatar, Back, Header, Seg } from '../components/ui';
 import { ITrophy } from '../components/Icons';
 import type { ClubEvent, Snapshot } from '../types';
+import { ask } from '../components/dialog';
 import { eventLabel, isDouble, money, parseDate, playerName, pointsFor, ranking, scoredPlace, sortEvents, sum, teamsFor, visibleFines, withTitle, wmNumber } from '../util';
 
 // Auswahl merken, wenn man in eine Detailseite und zurück geht
 let keepYear: number | null = null;
-let keepView: 'rang' | 'wms' | 'strafen' = 'rang';
+let keepView: 'rang' | 'wms' | 'rekorde' | 'strafen' = 'rang';
 
 export function StatistikPage({ nav }: { nav: Nav }) {
   const { data, me } = useApp();
   const years = [...new Set([...data.events.map((e) => parseDate(e.date).getFullYear()), ...(data.history ?? []).map((h) => h.year)])].sort((a, b) => b - a);
   const closedYears = years.filter((y) => data.events.some((e) => e.status === 'geschlossen' && parseDate(e.date).getFullYear() === y) || (data.history ?? []).some((h) => h.year === y));
   const [year, setYearS] = useState(keepYear ?? closedYears[0] ?? years[years.length - 1] ?? new Date().getFullYear());
-  const [v, setVS] = useState<'rang' | 'wms' | 'strafen'>(keepView);
+  const [v, setVS] = useState<'rang' | 'wms' | 'rekorde' | 'strafen'>(keepView);
   const setYear = (y: number) => { keepYear = y; setYearS(y); };
-  const setV = (x: 'rang' | 'wms' | 'strafen') => { keepView = x; setVS(x); };
+  const setV = (x: 'rang' | 'wms' | 'rekorde' | 'strafen') => { keepView = x; setVS(x); };
 
   return (
     <>
       <Header title="Statistik" onAvatar={() => nav({ tab: 'mehr', view: 'profil' })} />
-      <Seg value={v} onChange={setV} options={[['rang', 'Rangliste'], ['wms', 'WMs'], ['strafen', 'Strafen']]} />
+      <Seg value={v} onChange={setV} options={[['rang', 'Rangliste'], ['wms', 'WMs'], ['rekorde', 'Rekorde'], ['strafen', 'Strafen']]} />
       <div className="chips">
         {years.map((y) => <button key={y} className={'chip ' + (y === year ? 'on' : '')} onClick={() => setYear(y)}>{y}</button>)}
       </div>
-      {v === 'rang' ? <Rangliste year={year} meId={me.id} nav={nav} /> : v === 'wms' ? <WmList year={year} nav={nav} /> : <FineStats year={year} isAdmin={me.is_admin} />}
+      {v === 'rang' ? <Rangliste year={year} meId={me.id} nav={nav} /> : v === 'wms' ? <WmList year={year} nav={nav} /> : v === 'rekorde' ? <Rekorde year={year} nav={nav} /> : <FineStats year={year} isAdmin={me.is_admin} />}
     </>
   );
 }
@@ -251,6 +252,8 @@ export function SpielerDetail({ id, nav }: { id: string; nav: Nav }) {
         <div className="stat"><b>{played.length ? Math.min(...played.map((r) => r.place!)) + '.' : '–'}</b><span>Bester Platz</span></div>
         <div className="stat"><b>{played.filter((r) => r.place === 1).length}</b><span>Siege</span></div>
         <div className="stat"><b>{played.filter((r) => r.place! <= 3).length}</b><span>Podest (Top 3)</span></div>
+        <div className="stat"><b>{yearThrows(data, year).filter((t) => t.member_id === m.id && t.kind === '180').length}</b><span>180er</span></div>
+        <div className="stat"><b>{Math.max(0, ...yearThrows(data, year).filter((t) => t.member_id === m.id && t.kind === 'hf').map((t) => t.score ?? 0)) || '–'}</b><span>Höchstes Finish</span></div>
       </div>
 
       {wms.length > 0 ? (
@@ -343,6 +346,97 @@ function HistoryPlayer({ name, nav }: { name: string; nav: Nav }) {
         ))}
         {!rows.length && <div className="item muted">Keine Daten.</div>}
       </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Rekorde / Ehrentafel
+
+const yearThrows = (s: Snapshot, year: number) => {
+  const ids = new Set(s.events.filter((e) => parseDate(e.date).getFullYear() === year).map((e) => e.id));
+  return (s.throws ?? []).filter((t) => ids.has(t.event_id));
+};
+
+/** WM-Siege: gewerteter Platz 1 bei abgeschlossenen WMs (Doppel: beide Teampartner) */
+const winsIn = (s: Snapshot, year: number) => {
+  const count = new Map<string, number>();
+  for (const e of closedWms(s, year)) for (const r of results(s, e)) if (r.place === 1) count.set(r.memberId, (count.get(r.memberId) ?? 0) + 1);
+  return count;
+};
+
+type RecRow = { memberId: string; value: number; sub?: string };
+
+function RecordCard({ icon, title, unit, rows, empty, nav, year }: { icon: string; title: string; unit: (n: number) => string; rows: RecRow[]; empty: string; nav: Nav; year: number }) {
+  const { data, me } = useApp();
+  const [all, setAll] = useState(false);
+  const top = rows[0]?.value;
+  const shown = all ? rows : rows.slice(0, 5);
+  return (
+    <div className="card">
+      <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>{icon} {title}</div>
+      {!rows.length && <div className="muted">{empty}</div>}
+      {shown.map((r, i) => {
+        const m = data.members.find((x) => x.id === r.memberId);
+        const place = rows.findIndex((x) => x.value === r.value) + 1;
+        return (
+          <button key={r.memberId + i} className="item" style={{ width: '100%', textAlign: 'left', padding: '8px 0', background: 'none' }} onClick={() => nav({ tab: 'statistik', view: 'spieler', id: `${r.memberId}:${year}` })}>
+            <span style={{ width: 30, fontSize: 17 }}>{r.value === top ? '🏆' : <span className="muted">{place}.</span>}</span>
+            <Avatar name={m?.name ?? '?'} id={m?.id} size={32} />
+            <div className="grow">
+              <div className={'title ' + (r.memberId === me.id ? 'me' : '')}>{m?.name ?? 'Ehemaliges Mitglied'}</div>
+              {r.sub && <div className="sub">{r.sub}</div>}
+            </div>
+            <b>{unit(r.value)}</b>
+          </button>
+        );
+      })}
+      {rows.length > 5 && <button className="back" onClick={() => setAll(!all)}>{all ? 'Weniger' : `Alle ${rows.length} anzeigen`}</button>}
+    </div>
+  );
+}
+
+function Rekorde({ year, nav }: { year: number; nav: Nav }) {
+  const { data, me, api, run } = useApp();
+  const th = yearThrows(data, year);
+  const evName = (id: string) => { const e = data.events.find((x) => x.id === id); return e ? eventLabel(data, e) : ''; };
+
+  const c180 = new Map<string, number>();
+  th.filter((t) => t.kind === '180').forEach((t) => c180.set(t.member_id, (c180.get(t.member_id) ?? 0) + 1));
+  const rows180: RecRow[] = [...c180].map(([memberId, value]) => ({ memberId, value })).sort((a, b) => b.value - a.value);
+
+  // höchstes High Finish je Spieler
+  const bestHf = new Map<string, { value: number; ev: string }>();
+  th.filter((t) => t.kind === 'hf' && t.score).forEach((t) => {
+    const cur = bestHf.get(t.member_id);
+    if (!cur || t.score! > cur.value) bestHf.set(t.member_id, { value: t.score!, ev: t.event_id });
+  });
+  const rowsHf: RecRow[] = [...bestHf].map(([memberId, x]) => ({ memberId, value: x.value, sub: evName(x.ev) })).sort((a, b) => b.value - a.value);
+
+  const rowsWins: RecRow[] = [...winsIn(data, year)].map(([memberId, value]) => ({ memberId, value })).sort((a, b) => b.value - a.value);
+
+  return (
+    <>
+      <p className="muted small">Rekorde {year}. Gezählt wird alles, was am Abend über „180“ und „High Finish“ eingetragen wird, und jeder 1. Platz einer WM.</p>
+      <RecordCard icon="🎯" title="Meiste 180er" unit={(n) => `${n}×`} rows={rows180} empty="Noch keine 180 geworfen." nav={nav} year={year} />
+      <RecordCard icon="🔥" title="Höchstes High Finish" unit={(n) => String(n)} rows={rowsHf} empty="Noch kein High Finish eingetragen." nav={nav} year={year} />
+      <RecordCard icon="🏆" title="Meiste WM-Siege" unit={(n) => `${n}×`} rows={rowsWins} empty="Noch keine WM abgeschlossen." nav={nav} year={year} />
+      {me.is_super && th.length > 0 && (
+        <details className="card">
+          <summary className="muted">Alle Einträge ({th.length}) · falsche löschen</summary>
+          <div className="list" style={{ marginTop: 10 }}>
+            {th.slice().reverse().map((t) => (
+              <div className="item" key={t.id}>
+                <div className="grow">
+                  <div className="title">{t.kind === '180' ? '180' : `High Finish ${t.score}`} · {data.members.find((m) => m.id === t.member_id)?.name ?? '?'}</div>
+                  <div className="sub">{evName(t.event_id)}</div>
+                </div>
+                <button className="btn danger sm" onClick={async () => (await ask('Diesen Eintrag aus den Rekorden löschen? Die Strafen bleiben bestehen.')) && run(() => api.deleteThrow(t.id))}>✕</button>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
     </>
   );
 }
