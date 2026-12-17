@@ -9,7 +9,7 @@ Mobile Web-App (PWA) für den Dartclub Frohnhausen: Termine, Zu-/Absagen, Strafe
 
 ### 1. Supabase (Datenbank + Login)
 1. Auf https://supabase.com mit GitHub anmelden → **New project** (Name `dcf`, Region *Frankfurt (eu-central-1)*, Datenbank-Passwort notieren).
-2. Links **SQL Editor** → **New query** → den kompletten Inhalt von `supabase/schema.sql` einfügen → **Run**.
+2. Links **SQL Editor** → **New query** → den kompletten Inhalt von `supabase/schema.sql` einfügen → **Run**. Danach genauso `supabase/update-alles.sql` (kann bei jedem Update gefahrlos erneut ausgeführt werden).
 3. Links **Authentication → Sign In / Providers → Email**: **„Confirm email“ ausschalten** und speichern. (Mitglieder melden sich nur mit Name + Passwort an, es werden keine Mails verschickt.)
 4. **Project Settings → API**: `Project URL` und `anon public` Key kopieren.
 

@@ -147,10 +147,4 @@ create policy "admin" on public.placements for all to authenticated using (publi
 insert into public.events (date, time)
 select d::date, '16:00' from generate_series('2027-01-02'::date, '2027-12-31'::date, interval '28 days') d;
 
--- Strafenkatalog: siehe migration-2026-12-17-strafenkatalog.sql (ab "delete from")
--- Namensliste + Registrierungsregel: siehe migration-2026-12-17-namensliste.sql
--- Geräte-Konten: siehe migration-2026-12-17-geraete-konten.sql
--- Passiv-Status: siehe migration-2026-12-17-passiv.sql
--- Dart-WM/Doppel-WM/Historie: siehe migration-2026-12-17-dart-wm-historie.sql
--- Doppel-Teams: siehe migration-2026-12-17-doppel-teams.sql
--- Gäste + Teams mit Gästen: siehe migration-2026-12-17-gaeste.sql (ersetzt doppel-teams)
+-- Danach: update-alles.sql ausführen (alle Erweiterungen, mehrfach ausführbar).
