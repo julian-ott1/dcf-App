@@ -134,6 +134,18 @@ export const supabaseBackend: Backend = {
   async setSuper(memberId, isSuper) {
     check(await sb.from('profiles').update({ is_super: isSuper, ...(isSuper ? { is_admin: true } : {}) }).eq('id', memberId));
   },
+  async setMyPhoto(photo) {
+    const id = await myId();
+    if (!photo) {
+      await sb.storage.from('avatars').remove([`${id}.jpg`]);
+      check(await sb.from('profiles').update({ avatar_url: null }).eq('id', id));
+      return;
+    }
+    const up = await sb.storage.from('avatars').upload(`${id}.jpg`, photo, { upsert: true, contentType: 'image/jpeg' });
+    if (up.error) throw new Error(up.error.message);
+    const url = sb.storage.from('avatars').getPublicUrl(`${id}.jpg`).data.publicUrl + '?v=' + Date.now();
+    check(await sb.from('profiles').update({ avatar_url: url }).eq('id', id));
+  },
   async setTitle(memberId, title) {
     check(await sb.from('profiles').update({ title }).eq('id', memberId));
   },

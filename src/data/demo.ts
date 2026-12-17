@@ -148,6 +148,10 @@ export const demoBackend: Backend = {
     }),
   deleteRosterEntry: (name) => mutate((s) => void (s.roster = (s.roster ?? []).filter((r) => r.name !== name))),
   setSuper: (memberId, v) => mutate((s) => s.members.forEach((m) => m.id === memberId && ((m.is_super = v), v && (m.is_admin = true)))),
+  async setMyPhoto(photo) {
+    const url = photo ? await new Promise<string>((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result as string); fr.readAsDataURL(photo); }) : null;
+    await mutate((s) => s.members.forEach((m) => m.id === me() && (m.avatar_url = url)));
+  },
   setTitle: (memberId, title) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.title = title))),
   saveCash: (e) =>
     mutate((s) => {

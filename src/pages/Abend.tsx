@@ -226,7 +226,7 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
       {!dbl && <div className="list">
         {sorted.map((m) => (
           <div className="item" key={m.id}>
-            <Avatar name={m.name} />
+            <Avatar name={m.name} id={m.id} />
             <div className="grow"><div className="title" style={{ opacity: !isGuestKey(m.id) && absent(m.id) && !places[m.id] ? 0.5 : 1 }}>{m.name}</div>{places[m.id] ? <div className="sub">{isGuestKey(m.id) ? 'Gast · keine Wertung, keine Gebühr' : `${pointsFor(scored(places[m.id]))} Pkt. · ${money(placeFee(scored(places[m.id])))}${scored(places[m.id]) !== places[m.id] ? ` · zählt als ${scored(places[m.id])}.` : ''}`}</div> : null}</div>
             <select
               className="place-select"
@@ -285,7 +285,7 @@ function Summary({ eventId }: { eventId: string }) {
         </div>
         {rows.map((r) => (
           <div className="item" key={r.m.id}>
-            <Avatar name={r.m.name} />
+            <Avatar name={r.m.name} id={r.m.id} />
             <div className="grow">
               <div className="title">{r.m.name}{r.place ? ` · ${r.place}. Platz` : ''}</div>
               <div className="sub">Strafen {money(r.straf)} + Platzierung {money(r.platz)}</div>

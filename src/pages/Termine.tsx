@@ -114,7 +114,7 @@ export function EventDetail({ id, nav }: { id: string; nav: Nav }) {
           <div className="list">
             {byMember.map(({ m, fs }) => (
               <button className="item" key={m.id} onClick={() => nav({ tab: 'strafen', view: 'member', id: m.id })}>
-                <Avatar name={m.name} />
+                <Avatar name={m.name} id={m.id} />
                 <div className="grow"><div className="title">{m.name}</div><div className="sub">{fs.map((f) => f.name).join(', ')}</div></div>
                 <span className={'amount ' + (fs.every((f) => f.paid) ? 'ok' : '')}>{money(sum(fs))}</span>
               </button>
@@ -130,7 +130,7 @@ export function EventDetail({ id, nav }: { id: string; nav: Nav }) {
           const st = att.find((a) => a.member_id === m.id)?.status;
           return (
             <div className="item" key={m.id}>
-              <Avatar name={m.name} />
+              <Avatar name={m.name} id={m.id} />
               <div className="grow title">{m.name}</div>
               <span className={st === 'dabei' ? 'ok-text' : st === 'abgesagt' ? 'amount' : 'muted'} style={{ fontSize: 15 }}>
                 {st === 'dabei' ? 'dabei' : st === 'abgesagt' ? 'abgesagt' : 'offen'}

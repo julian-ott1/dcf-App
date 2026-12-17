@@ -38,7 +38,7 @@ function Overview({ nav }: { nav: Nav }) {
       </div>
       {rows.map(({ m, total, evenings }) => (
         <button className="item" key={m.id} onClick={() => nav({ tab: 'strafen', view: 'member', id: m.id })}>
-          <Avatar name={m.name} />
+          <Avatar name={m.name} id={m.id} />
           <div className="grow">
             <div className={'title ' + (m.id === me.id ? 'me' : '')}>{withTitle(m)}{m.id === me.id ? ' · du' : ''}</div>
             <div className="sub">{evenings ? `${evenings} Abend${evenings > 1 ? 'e' : ''} offen` : 'alles bezahlt'}</div>

@@ -1,5 +1,5 @@
 -- ============================================================================
--- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 4)
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 5)
 -- Enthält alle Änderungen seit dem Grundschema (schema.sql):
 --   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
 --   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin).
@@ -16,6 +16,7 @@ alter table public.profiles add column if not exists is_passive boolean not null
 alter table public.profiles add column if not exists is_super boolean not null default false;
 alter table public.profiles add column if not exists is_treasurer boolean not null default false;
 alter table public.profiles add column if not exists title text;
+alter table public.profiles add column if not exists avatar_url text;
 
 alter table public.fine_catalog add column if not exists category text not null default '';
 alter table public.fine_catalog add column if not exists for_all boolean not null default false;
@@ -258,5 +259,18 @@ insert into public.history_stats (year, name, points, evenings) values
   (2025, 'Miles', 62, 5), (2025, 'Christopher', 55, 5), (2025, 'Leon', 54, 5), (2025, 'Jakob', 25, 2),
   (2025, 'Fabio', 8, 1), (2025, 'Cederik', 5, 2)
 on conflict (year, name) do update set points = excluded.points, evenings = excluded.evenings;
+
+-- ---------- Profilfotos (Supabase Storage) ----------
+insert into storage.buckets (id, name, public) values ('avatars', 'avatars', true)
+on conflict (id) do update set public = true;
+drop policy if exists "dcf avatar hochladen" on storage.objects;
+drop policy if exists "dcf avatar aendern" on storage.objects;
+drop policy if exists "dcf avatar loeschen" on storage.objects;
+create policy "dcf avatar hochladen" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
+create policy "dcf avatar aendern" on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
+create policy "dcf avatar loeschen" on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
 
 select 'Update erfolgreich ✔' as ergebnis;

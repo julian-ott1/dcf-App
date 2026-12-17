@@ -33,7 +33,7 @@ export function MehrPage({ nav, onSignOut }: { nav: Nav; onSignOut: () => void }
       )}
       <div className="list">
         <Row icon={<IBook size={22} />} title="App installieren" sub="Zum Home-Bildschirm hinzufügen" view="install" />
-        <Row icon={<IUser size={22} />} title="Mein Profil" sub="Name, Passwort, Abmelden" view="profil" />
+        <Row icon={<IUser size={22} />} title="Mein Profil" sub="Foto, Name, Passwort, Abmelden" view="profil" />
       </div>
       {api.mode === 'demo' && (
         <div className="list">
@@ -53,7 +53,7 @@ export function Mitglieder({ nav }: { nav: Nav }) {
       <div className="list">
         {data.members.map((m) => (
           <div className="item" key={m.id} style={{ alignItems: 'flex-start' }}>
-            <Avatar name={m.name} />
+            <Avatar name={m.name} id={m.id} />
             <div className="grow">
               <div className="title">{withTitle(m)}</div>
               <div className="sub">{m.is_treasurer ? 'Kasse · ' : ''}{m.is_super ? 'Super-Admin' : m.is_admin ? 'Admin' : 'Mitglied'}{m.is_passive ? ' · passiv' : ''}</div>
@@ -86,7 +86,7 @@ export function Mitglieder({ nav }: { nav: Nav }) {
           <div className="list">
             {(data.accounts ?? []).filter((a) => a.is_hidden).map((a) => (
               <div className="item" key={a.id}>
-                <Avatar name={a.name} />
+                <Avatar name={a.name} id={a.id} />
                 <div className="grow"><div className="title">{a.name}</div><div className="sub">Geräte-Konto</div></div>
                 {a.id !== me.id && <button className="btn sm" onClick={async () => (await ask(`${a.name} wieder zu einem normalen Mitglied machen?`)) && run(async () => { await api.setHidden(a.id, false); await api.setAdmin(a.id, false); })}>Zum Mitglied</button>}
               </div>
@@ -196,6 +196,7 @@ export function Profil({ nav, onSignOut }: { nav: Nav; onSignOut: () => void }) 
     <>
       <Back onClick={() => nav({ tab: 'mehr' })} label="Mehr" />
       <div className="section-title">Mein Profil</div>
+      <PhotoCard />
       <div className="card">
         <label className="field"><span>Anzeigename</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
         <button className="btn primary block" disabled={!name.trim() || name === me.name} onClick={() => run(() => api.renameMe(name.trim()))}>Name speichern</button>
@@ -253,5 +254,42 @@ function Roster() {
         <button className="btn primary" disabled={!name.trim()} onClick={() => run(() => api.saveRosterEntry({ name: name.trim(), is_admin: false })).then(() => setName(''))}>Hinzufügen</button>
       </div>
     </>
+  );
+}
+
+/** Bild im Browser verkleinern (quadratisch, 400 px, JPEG) */
+async function shrink(file: File): Promise<Blob> {
+  const img = await createImageBitmap(file);
+  const size = 400, side = Math.min(img.width, img.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  c.getContext('2d')!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+  return new Promise((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.85));
+}
+
+function PhotoCard() {
+  const { me, api, run } = useApp();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+      <Avatar name={me.name} id={me.id} size={72} />
+      <div className="grow">
+        <b>Profilfoto</b>
+        <div className="muted small" style={{ margin: '2px 0 10px' }}>Für alle Mitglieder sichtbar.</div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <label className="btn primary sm" style={{ cursor: 'pointer' }}>
+            {busy ? 'Lädt …' : me.avatar_url ? 'Ändern' : 'Foto hochladen'}
+            <input type="file" accept="image/*" hidden onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              setBusy(true);
+              await run(async () => api.setMyPhoto(await shrink(f)));
+              setBusy(false);
+            }} />
+          </label>
+          {me.avatar_url && <button className="btn sm" onClick={() => run(() => api.setMyPhoto(null))}>Entfernen</button>}
+        </div>
+      </div>
+    </div>
   );
 }
