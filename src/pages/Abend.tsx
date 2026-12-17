@@ -8,7 +8,7 @@ import { fmtLong, money, placeFee, sum } from '../util';
 
 export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
   const { data, me, api, run } = useApp();
-  const [tab, setTab] = useState<'strafen' | 'platz'>('strafen');
+  const [tab, setTab] = useState<'strafen' | 'platz' | 'summe'>('strafen');
   const [pick, setPick] = useState<Member | null>(null);
   const ev = data.events.find((e) => e.id === id);
   if (!me.is_admin) return <><Back onClick={() => nav({ tab: 'start' })} /><div className="card">Nur für Admins.</div></>;
@@ -48,7 +48,7 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
         </div>
       </div>
 
-      <Seg value={tab} onChange={setTab} options={[['strafen', 'Strafen vergeben'], ['platz', 'Platzierungen']]} />
+      <Seg value={tab} onChange={setTab} options={[['strafen', 'Strafen'], ['platz', 'Platzierungen'], ['summe', 'Abrechnung']]} />
 
       {tab === 'strafen' && (
         <>
@@ -79,6 +79,8 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
       )}
 
       {tab === 'platz' && <Placements eventId={id} disabled={closed} />}
+
+      {tab === 'summe' && <Summary eventId={id} />}
 
       {pick && <FinePicker member={pick} eventId={id} onClose={() => setPick(null)} />}
     </>
@@ -176,6 +178,43 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
           {dirty ? 'Platzierungen speichern' : 'Gespeichert'}
         </button>
       )}
+    </>
+  );
+}
+
+function Summary({ eventId }: { eventId: string }) {
+  const { data } = useApp();
+  const fines = data.fines.filter((f) => f.event_id === eventId);
+  const place = (mid: string) => data.placements.find((p) => p.event_id === eventId && p.member_id === mid)?.place;
+  const rows = data.members
+    .map((m) => {
+      const fs = fines.filter((f) => f.member_id === m.id);
+      const straf = sum(fs.filter((f) => f.kind !== 'platz'));
+      const platz = sum(fs.filter((f) => f.kind === 'platz'));
+      return { m, straf, platz, total: straf + platz, place: place(m.id) };
+    })
+    .filter((r) => r.total > 0 || r.place)
+    .sort((a, b) => b.total - a.total);
+  return (
+    <>
+      <div className="list">
+        <div className="item row-between" style={{ fontWeight: 700 }}>
+          <span>Summe des Abends</span>
+          <span className="amount">{money(sum(fines))}</span>
+        </div>
+        {rows.map((r) => (
+          <div className="item" key={r.m.id}>
+            <Avatar name={r.m.name} />
+            <div className="grow">
+              <div className="title">{r.m.name}{r.place ? ` · ${r.place}. Platz` : ''}</div>
+              <div className="sub">Strafen {money(r.straf)} + Platzierung {money(r.platz)}</div>
+            </div>
+            <span className="amount">{money(r.total)}</span>
+          </div>
+        ))}
+        {rows.length === 0 && <div className="item muted">Noch nichts eingetragen.</div>}
+      </div>
+      <p className="muted small">Nach „Abend abschließen“ sieht jedes Mitglied seinen Betrag und kann ihn per PayPal bezahlen.</p>
     </>
   );
 }
