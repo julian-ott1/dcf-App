@@ -147,8 +147,13 @@ export const supabaseBackend: Backend = {
       check(await sb.from('profiles').update({ avatar_url: null }).eq('id', id));
       return;
     }
-    const up = await sb.storage.from('avatars').upload(`${id}.jpg`, photo, { upsert: true, contentType: 'image/jpeg' });
-    if (up.error) throw new Error(up.error.message);
+    const bucket = sb.storage.from('avatars');
+    const opts = { contentType: 'image/jpeg', cacheControl: '60' };
+    let up = await bucket.upload(`${id}.jpg`, photo, opts);
+    // Foto gibt es schon: ersetzen
+    if (up.error && /exist|duplicate|409/i.test(up.error.message + ((up.error as { statusCode?: string }).statusCode ?? '')))
+      up = await bucket.update(`${id}.jpg`, photo, opts);
+    if (up.error) throw new Error('Foto hochladen ging nicht: ' + up.error.message);
     const url = sb.storage.from('avatars').getPublicUrl(`${id}.jpg`).data.publicUrl + '?v=' + Date.now();
     check(await sb.from('profiles').update({ avatar_url: url }).eq('id', id));
   },

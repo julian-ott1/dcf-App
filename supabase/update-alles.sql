@@ -1,5 +1,5 @@
 -- ============================================================================
--- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 7)
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 8)
 -- Enthält alle Änderungen seit dem Grundschema (schema.sql):
 --   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
 --   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin),
@@ -285,6 +285,10 @@ on conflict (id) do update set public = true;
 drop policy if exists "dcf avatar hochladen" on storage.objects;
 drop policy if exists "dcf avatar aendern" on storage.objects;
 drop policy if exists "dcf avatar loeschen" on storage.objects;
+drop policy if exists "dcf avatar lesen" on storage.objects;
+-- Lesen wird beim Ersetzen (upsert) gebraucht, sonst Fehler „violates row-level security policy“
+create policy "dcf avatar lesen" on storage.objects for select to public
+  using (bucket_id = 'avatars');
 create policy "dcf avatar hochladen" on storage.objects for insert to authenticated
   with check (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
 create policy "dcf avatar aendern" on storage.objects for update to authenticated
