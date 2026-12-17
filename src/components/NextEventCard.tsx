@@ -30,7 +30,7 @@ export function NextEventCard({ ev, onOpen }: { ev: ClubEvent; onOpen?: () => vo
       <div style={{ marginTop: names.length ? 0 : 16 }}>
         <b>{yes.length} dabei</b> <span className="muted">· {no.length} abgesagt · {open} offen</span>
       </div>
-      {!live && (
+      {!live && !me.is_hidden && (
         <div className="btn-row">
           <button className={'btn ' + (mine === 'dabei' ? 'green' : '')} onClick={() => run(() => api.setAttendance(ev.id, mine === 'dabei' ? null : 'dabei'))}>
             <ICheck size={20} /> Bin dabei

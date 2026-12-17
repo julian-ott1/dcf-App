@@ -27,7 +27,7 @@ export function StartPage({ nav }: { nav: Nav }) {
 
       {next ? <NextEventCard ev={next} onOpen={() => nav({ tab: 'termine', view: 'event', id: next.id })} /> : <div className="card muted">Keine Termine geplant.</div>}
 
-      <div className="card row-between">
+      {!me.is_hidden && <div className="card row-between">
         <div>
           <div className="muted">Deine Strafen</div>
           {openSum > 0 ? (
@@ -41,7 +41,7 @@ export function StartPage({ nav }: { nav: Nav }) {
         ) : (
           <button className="btn ghost" onClick={() => nav({ tab: 'strafen', view: 'member', id: me.id })}>Ansehen</button>
         )}
-      </div>
+      </div>}
 
       <button className="card row-between" style={{ width: '100%' }} onClick={() => nav({ tab: 'mehr', view: 'kasse' })}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>

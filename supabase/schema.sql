@@ -8,6 +8,7 @@ create table public.profiles (
   id uuid primary key references auth.users on delete cascade,
   name text not null,
   is_admin boolean not null default false,
+  is_hidden boolean not null default false, -- Geräte-Konto (Tablet)
   created_at timestamptz not null default now()
 );
 
@@ -88,7 +89,8 @@ create trigger on_auth_user_created after insert on auth.users
 create or replace function public.protect_admin_flag() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if new.is_admin is distinct from old.is_admin and not public.is_admin() then
+  if (new.is_admin is distinct from old.is_admin or new.is_hidden is distinct from old.is_hidden)
+     and not public.is_admin() then
     raise exception 'Nur Admins dürfen Rechte ändern';
   end if;
   return new;

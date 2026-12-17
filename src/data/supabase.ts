@@ -38,7 +38,7 @@ export const supabaseBackend: Backend = {
   },
   async load(): Promise<Snapshot> {
     const [members, events, attendance, catalog, fines, placements, settings] = await Promise.all([
-      sb.from('profiles').select('id,name,is_admin').order('name'),
+      sb.from('profiles').select('*').order('name'),
       sb.from('events').select('*').order('date'),
       sb.from('attendance').select('event_id,member_id,status'),
       sb.from('fine_catalog').select('*').order('name'),
@@ -96,6 +96,9 @@ export const supabaseBackend: Backend = {
   },
   async setAdmin(memberId, isAdmin) {
     check(await sb.from('profiles').update({ is_admin: isAdmin }).eq('id', memberId));
+  },
+  async setHidden(memberId, hidden) {
+    check(await sb.from('profiles').update({ is_hidden: hidden }).eq('id', memberId));
   },
   async renameMe(name) {
     check(await sb.from('profiles').update({ name }).eq('id', await myId()));

@@ -121,6 +121,7 @@ export const demoBackend: Backend = {
       else s.events.push({ ...ev, id: uid(), status: 'geplant' });
     }),
   setAdmin: (memberId, isAdmin) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.is_admin = isAdmin))),
+  setHidden: (memberId, hidden) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.is_hidden = hidden))),
   renameMe: (name) => mutate((s) => s.members.forEach((m) => m.id === me() && (m.name = name))),
   changePassword: async () => {},
   saveSettings: (p) => mutate((s) => void (s.settings = { ...s.settings, ...p })),

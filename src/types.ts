@@ -1,4 +1,5 @@
-export type Member = { id: string; name: string; is_admin: boolean };
+/** is_hidden = Geräte-Konto (z. B. Tablet): darf als Admin eintragen, taucht aber nirgends als Mitglied auf */
+export type Member = { id: string; name: string; is_admin: boolean; is_hidden?: boolean };
 export type EventStatus = 'geplant' | 'laufend' | 'geschlossen';
 export type ClubEvent = { id: string; date: string; time: string; title: string; status: EventStatus };
 export type RSVP = 'dabei' | 'abgesagt';
@@ -19,7 +20,10 @@ export type Placement = { event_id: string; member_id: string; place: number };
 export type Settings = { paypal_me: string; invite_code: string };
 
 export type Snapshot = {
+  /** nur echte Mitglieder (ohne Geräte-Konten) */
   members: Member[];
+  /** alle Konten inkl. Geräte-Konten */
+  accounts?: Member[];
   events: ClubEvent[];
   attendance: Attendance[];
   catalog: CatalogItem[];
@@ -45,6 +49,7 @@ export interface Backend {
   setEventStatus(eventId: string, status: EventStatus): Promise<void>;
   saveEvent(ev: Omit<ClubEvent, 'id' | 'status'> & { id?: string }): Promise<void>;
   setAdmin(memberId: string, isAdmin: boolean): Promise<void>;
+  setHidden(memberId: string, hidden: boolean): Promise<void>;
   renameMe(name: string): Promise<void>;
   changePassword(password: string): Promise<void>;
   saveSettings(s: Partial<Settings>): Promise<void>;

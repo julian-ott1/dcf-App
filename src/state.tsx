@@ -30,7 +30,8 @@ export function AppProvider({ api, userId, children, onSignedOut }: { api: Backe
   const [err, setErr] = useState<string | null>(null);
   const reload = useCallback(async () => {
     try {
-      setData(await api.load());
+      const s = await api.load();
+      setData({ ...s, accounts: s.members, members: s.members.filter((m) => !m.is_hidden) });
       setErr(null);
     } catch (e) {
       setErr((e as Error).message);
@@ -60,7 +61,7 @@ export function AppProvider({ api, userId, children, onSignedOut }: { api: Backe
 
   if (err && !data) return <div className="login center"><p className="error">Fehler beim Laden: {err}</p><button className="btn" onClick={reload}>Erneut versuchen</button></div>;
   if (!data) return <div className="login center muted">Lädt …</div>;
-  const me = data.members.find((m) => m.id === userId);
+  const me = (data.accounts ?? data.members).find((m) => m.id === userId);
   if (!me)
     return (
       <div className="login center">

@@ -51,17 +51,40 @@ export function Mitglieder({ nav }: { nav: Nav }) {
       <div className="section-title">Mitglieder ({data.members.length})</div>
       <div className="list">
         {data.members.map((m) => (
-          <div className="item" key={m.id}>
+          <div className="item" key={m.id} style={{ alignItems: 'flex-start' }}>
             <Avatar name={m.name} />
-            <div className="grow"><div className="title">{m.name}</div><div className="sub">{m.is_admin ? 'Admin' : 'Mitglied'}</div></div>
-            {me.is_admin && m.id !== me.id && (
-              <button className="btn sm" onClick={async () => (await ask(`${m.name} ${m.is_admin ? 'die Admin-Rechte entziehen' : 'zum Admin machen'}?`)) && run(() => api.setAdmin(m.id, !m.is_admin))}>
-                {m.is_admin ? 'Admin entfernen' : 'Zum Admin'}
-              </button>
-            )}
+            <div className="grow">
+              <div className="title">{m.name}</div>
+              <div className="sub">{m.is_admin ? 'Admin' : 'Mitglied'}</div>
+              {me.is_admin && m.id !== me.id && (
+                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                  <button className="btn sm" onClick={async () => (await ask(`${m.name} ${m.is_admin ? 'die Admin-Rechte entziehen' : 'zum Admin machen'}?`)) && run(() => api.setAdmin(m.id, !m.is_admin))}>
+                    {m.is_admin ? 'Admin entfernen' : 'Zum Admin'}
+                  </button>
+                  <button className="btn sm" onClick={async () => (await ask(`${m.name} zum Geräte-Konto machen?\n\nDas Konto bekommt Admin-Rechte zum Eintragen, taucht aber nicht mehr als Mitglied auf (keine Rangliste, keine Platzierungen, keine Strafen).`, 'Ja, Gerät')) && run(async () => { await api.setAdmin(m.id, true); await api.setHidden(m.id, true); })}>
+                    Als Gerät (Tablet)
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         ))}
       </div>
+      {me.is_admin && (data.accounts ?? []).some((a) => a.is_hidden) && (
+        <>
+          <div className="section-title">Geräte-Konten</div>
+          <p className="muted small">Dürfen Abende verwalten und Strafen eintragen, zählen aber nicht als Mitglied.</p>
+          <div className="list">
+            {(data.accounts ?? []).filter((a) => a.is_hidden).map((a) => (
+              <div className="item" key={a.id}>
+                <Avatar name={a.name} />
+                <div className="grow"><div className="title">{a.name}</div><div className="sub">Geräte-Konto</div></div>
+                {a.id !== me.id && <button className="btn sm" onClick={async () => (await ask(`${a.name} wieder zu einem normalen Mitglied machen?`)) && run(async () => { await api.setHidden(a.id, false); await api.setAdmin(a.id, false); })}>Zum Mitglied</button>}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </>
   );
 }
