@@ -38,7 +38,7 @@ export const supabaseBackend: Backend = {
     await sb.auth.signOut();
   },
   async load(): Promise<Snapshot> {
-    const [members, events, attendance, catalog, fines, placements, settings, roster, history, teams] = await Promise.all([
+    const [members, events, attendance, catalog, fines, placements, settings, roster, history, teams, cash] = await Promise.all([
       sb.from('profiles').select('*').order('name'),
       sb.from('events').select('*').order('date'),
       sb.from('attendance').select('event_id,member_id,status'),
@@ -49,6 +49,7 @@ export const supabaseBackend: Backend = {
       sb.from('member_roster').select('*').order('name'),
       sb.from('history_stats').select('year,name,points,evenings'),
       sb.from('event_teams').select('*'),
+      sb.from('cash_entries').select('id,date,amount,note').order('date'),
     ]);
     return {
       members: check(members) ?? [],
@@ -61,6 +62,7 @@ export const supabaseBackend: Backend = {
       roster: roster.error ? undefined : roster.data,
       history: history.error ? [] : history.data,
       teams: teams.error ? [] : teams.data,
+      cash: cash.error ? [] : cash.data.map((c: { amount: number | string }) => ({ ...c, amount: Number(c.amount) })),
     } as Snapshot;
   },
   async setAttendance(eventId, status) {
@@ -131,6 +133,16 @@ export const supabaseBackend: Backend = {
   },
   async setSuper(memberId, isSuper) {
     check(await sb.from('profiles').update({ is_super: isSuper, ...(isSuper ? { is_admin: true } : {}) }).eq('id', memberId));
+  },
+  async setTitle(memberId, title) {
+    check(await sb.from('profiles').update({ title }).eq('id', memberId));
+  },
+  async saveCash(e) {
+    if (e.id) check(await sb.from('cash_entries').update({ date: e.date, amount: e.amount, note: e.note }).eq('id', e.id));
+    else check(await sb.from('cash_entries').insert({ date: e.date, amount: e.amount, note: e.note }));
+  },
+  async deleteCash(id) {
+    check(await sb.from('cash_entries').delete().eq('id', id));
   },
   async setPassive(memberId, passive) {
     check(await sb.from('profiles').update({ is_passive: passive }).eq('id', memberId));

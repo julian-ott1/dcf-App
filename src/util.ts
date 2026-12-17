@@ -221,3 +221,6 @@ export const scoredPlace = (s: Snapshot, ev: ClubEvent, place: number) => {
 
 /** Name mit Titel, z. B. „Otto (Schatzmeister)“ */
 export const withTitle = (m: { name: string; title?: string | null }) => (m.title ? `${m.name} (${m.title})` : m.name);
+
+/** Kassenstand = Kassenbuch (inkl. Übertrag) + bezahlte Strafen */
+export const cashBalance = (s: Snapshot) => sum(s.fines.filter((f) => f.paid)) + (s.cash ?? []).reduce((a, c) => a + Number(c.amount), 0);

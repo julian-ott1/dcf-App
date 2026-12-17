@@ -32,7 +32,7 @@ const CATALOG: [string, number, string][] = [
 ];
 
 function seed(): Snapshot {
-  const members = NAMES.map((name, i) => ({ id: uid(), name, is_admin: i < 5, is_super: i === 0 }));
+  const members = NAMES.map((name, i) => ({ id: uid(), name, is_admin: i < 5, is_super: i === 0, is_treasurer: i === 0, title: i === 0 ? 'Schatzmeister' : null }));
   const events = generateDates().map((date) => ({ id: uid(), date, time: '16:00', title: 'Dart-WM', status: 'geplant' as const }));
   const catalog: CatalogItem[] = CATALOG.map(([name, amount, category], i) => ({ id: uid(), name, amount, active: true, category, for_all: category === A, sort: i }));
   return {
@@ -148,6 +148,14 @@ export const demoBackend: Backend = {
     }),
   deleteRosterEntry: (name) => mutate((s) => void (s.roster = (s.roster ?? []).filter((r) => r.name !== name))),
   setSuper: (memberId, v) => mutate((s) => s.members.forEach((m) => m.id === memberId && ((m.is_super = v), v && (m.is_admin = true)))),
+  setTitle: (memberId, title) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.title = title))),
+  saveCash: (e) =>
+    mutate((s) => {
+      s.cash = s.cash ?? [];
+      if (e.id) s.cash = s.cash.map((c) => (c.id === e.id ? { ...c, ...e, id: c.id } : c));
+      else s.cash.push({ ...e, id: uid() });
+    }),
+  deleteCash: (id) => mutate((s) => void (s.cash = (s.cash ?? []).filter((c) => c.id !== id))),
   setPassive: (memberId, passive) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.is_passive = passive))),
   renameMe: (name) => mutate((s) => s.members.forEach((m) => m.id === me() && (m.name = name))),
   changePassword: async () => {},

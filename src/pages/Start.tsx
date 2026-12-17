@@ -3,14 +3,14 @@ import type { Nav } from '../nav';
 import { Header } from '../components/ui';
 import { NextEventCard } from '../components/NextEventCard';
 import { ICheck, IDart, IWallet } from '../components/Icons';
-import { eventLabel, fmtLong, lastClosedEvent, money, nextEvent, paypalLink, sortEvents, sum, visibleFines } from '../util';
+import { cashBalance, eventLabel, fmtLong, lastClosedEvent, money, nextEvent, paypalLink, sortEvents, sum, visibleFines } from '../util';
 
 export function StartPage({ nav }: { nav: Nav }) {
   const { data, me } = useApp();
   const next = nextEvent(data);
   const myOpen = visibleFines(data, false).filter((f) => f.member_id === me.id && !f.paid);
   const openSum = sum(myOpen);
-  const kasse = sum(data.fines.filter((f) => f.paid));
+  const kasse = cashBalance(data);
   const last = lastClosedEvent(data);
   const pay = paypalLink(data.settings.paypal_me, openSum);
   const adminEvent = sortEvents(data.events).find((e) => e.status === 'laufend') ?? next;

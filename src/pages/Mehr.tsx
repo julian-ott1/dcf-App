@@ -2,14 +2,15 @@ import { ask } from '../components/dialog';
 import { useState } from 'react';
 import { useApp } from '../state';
 import type { Nav } from '../nav';
-import { Avatar, Back, Header } from '../components/ui';
+import { Avatar, Back, Header, Sheet } from '../components/ui';
+import type { CashEntry } from '../types';
 import { IBook, ILink, IUser, IUsers, IWallet } from '../components/Icons';
-import { withTitle, fmtShort, money, sortEvents, sum } from '../util';
+import { cashBalance, eventLabel, todayISO, withTitle, fmtShort, money, sortEvents, sum } from '../util';
 import { resetDemo } from '../data/demo';
 
 export function MehrPage({ nav, onSignOut }: { nav: Nav; onSignOut: () => void }) {
   const { data, me, api } = useApp();
-  const kasse = sum(data.fines.filter((f) => f.paid));
+  const kasse = cashBalance(data);
   const Row = ({ icon, title, sub, right, view }: { icon: React.ReactNode; title: string; sub?: string; right?: string; view: string }) => (
     <button className="item" onClick={() => nav({ tab: 'mehr', view })}>
       <div className="icon-box">{icon}</div>
@@ -61,6 +62,7 @@ export function Mitglieder({ nav }: { nav: Nav }) {
                   <button className="btn sm" onClick={async () => (await ask(`${m.name} ${m.is_admin ? 'die Admin-Rechte entziehen' : 'zum Admin machen'}?\n\nAdmins dürfen am Abend Strafen vergeben.`)) && run(async () => { if (m.is_super) await api.setSuper(m.id, false); await api.setAdmin(m.id, !m.is_admin); })}>
                     {m.is_admin ? 'Admin entfernen' : 'Zum Admin'}
                   </button>
+                  <button className="btn sm" onClick={() => { const t = window.prompt(`Titel für ${m.name} (leer = kein Titel)`, m.title ?? ''); if (t !== null) run(() => api.setTitle(m.id, t.trim() || null)); }}>Titel</button>
                   <button className="btn sm" onClick={async () => (await ask(m.is_super ? `${m.name} die Super-Admin-Rechte entziehen?` : `${m.name} zum Super-Admin machen?\n\nSuper-Admins dürfen alles: Abende starten/abschließen, Platzierungen, Katalog, Mitglieder, Zahlungen.`)) && run(() => api.setSuper(m.id, !m.is_super))}>
                     {m.is_super ? 'Super entfernen' : 'Super-Admin'}
                   </button>
@@ -97,25 +99,65 @@ export function Mitglieder({ nav }: { nav: Nav }) {
 }
 
 export function Kasse({ nav }: { nav: Nav }) {
-  const { data, me } = useApp();
+  const { data, me, api, run } = useApp();
+  const [edit, setEdit] = useState<Partial<CashEntry> | null>(null);
   const paid = data.fines.filter((f) => f.paid);
   const closedIds = new Set(data.events.filter((e) => e.status === 'geschlossen').map((e) => e.id));
   const open = data.fines.filter((f) => !f.paid && (me.is_admin || closedIds.has(f.event_id)));
-  const evs = sortEvents(data.events).filter((e) => paid.some((f) => f.event_id === e.id)).reverse();
+  const evs = sortEvents(data.events).filter((e) => paid.some((f) => f.event_id === e.id));
+  // Kassenbuch: manuelle Buchungen + bezahlte Strafen pro Abend, neueste zuerst
+  const rows = [
+    ...(data.cash ?? []).map((c) => ({ key: c.id, date: c.date, label: c.note, amount: Number(c.amount), entry: c })),
+    ...evs.map((e) => ({ key: 'e' + e.id, date: e.date, label: `Strafen ${eventLabel(data, e)}`, amount: sum(paid.filter((f) => f.event_id === e.id)), entry: null })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
   return (
     <>
       <Back onClick={() => nav({ tab: 'mehr' })} label="Mehr" />
       <div className="card hero">
         <span className="eyebrow">Kassenstand</span>
-        <div className="big-date">{money(sum(paid))}</div>
-        <div className="muted">Noch offen: {money(sum(open))}</div>
+        <div className="big-date">{money(cashBalance(data))}</div>
+        <div className="muted">Noch offene Strafen: {money(sum(open))}</div>
       </div>
-      <div className="section-title">Eingänge nach Abend</div>
+      {me.is_treasurer && (
+        <div className="btn-row" style={{ marginTop: 0 }}>
+          <button className="btn green" onClick={() => setEdit({ date: todayISO(), amount: undefined, note: '' })}>+ Einnahme</button>
+          <button className="btn danger" onClick={() => setEdit({ date: todayISO(), amount: -0, note: '' })}>− Ausgabe</button>
+        </div>
+      )}
+      <div className="section-title">Kassenbuch</div>
       <div className="list">
-        {evs.map((e) => <div className="item" key={e.id}><div className="grow title">{fmtShort(e.date)}</div><span className="ok-text">{money(sum(paid.filter((f) => f.event_id === e.id)))}</span></div>)}
-        {evs.length === 0 && <div className="item muted">Noch keine bezahlten Strafen.</div>}
+        {rows.map((r) => (
+          <button className="item" key={r.key} disabled={!me.is_treasurer || !r.entry} onClick={() => r.entry && setEdit(r.entry)}>
+            <div className="grow"><div className="title">{r.label}</div><div className="sub">{fmtShort(r.date)}</div></div>
+            <span className={r.amount >= 0 ? 'ok-text' : 'amount'} style={{ fontSize: 17 }}>{r.amount >= 0 ? '+' : ''}{money(r.amount)}</span>
+          </button>
+        ))}
+        {rows.length === 0 && <div className="item muted">Noch keine Buchungen.</div>}
       </div>
+      {edit && <CashForm entry={edit} onClose={() => setEdit(null)} onSave={(e) => run(() => api.saveCash(e))} onDelete={(id) => run(() => api.deleteCash(id))} />}
     </>
+  );
+}
+
+function CashForm({ entry, onClose, onSave, onDelete }: { entry: Partial<CashEntry>; onClose: () => void; onSave: (e: Omit<CashEntry, 'id'> & { id?: string }) => Promise<void>; onDelete: (id: string) => Promise<void> }) {
+  const isOut = Object.is(entry.amount, -0) || (entry.amount ?? 0) < 0;
+  const [out, setOut] = useState(isOut);
+  const [amount, setAmount] = useState(entry.amount ? String(Math.abs(entry.amount)).replace('.', ',') : '');
+  const [note, setNote] = useState(entry.note ?? '');
+  const [date, setDate] = useState(entry.date ?? todayISO());
+  const value = Number(amount.replace(',', '.'));
+  return (
+    <Sheet title={entry.id ? 'Buchung bearbeiten' : out ? 'Ausgabe eintragen' : 'Einnahme eintragen'} onClose={onClose}>
+      <div className="seg">
+        <button className={!out ? 'on' : ''} onClick={() => setOut(false)}>Einnahme (+)</button>
+        <button className={out ? 'on' : ''} onClick={() => setOut(true)}>Ausgabe (−)</button>
+      </div>
+      <label className="field"><span>Betrag in €</span><input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" /></label>
+      <label className="field"><span>Wofür?</span><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={out ? 'z. B. Getränke, neue Pfeile' : 'z. B. Übertrag, Spende'} /></label>
+      <label className="field"><span>Datum</span><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <button className="btn primary block" disabled={!(value > 0) || !note.trim()} onClick={() => onSave({ id: entry.id, date, note: note.trim(), amount: out ? -value : value }).then(onClose)}>Speichern</button>
+      {entry.id && <button className="btn danger block" style={{ marginTop: 10 }} onClick={async () => (await ask('Buchung löschen?')) && onDelete(entry.id!).then(onClose)}>Löschen</button>}
+    </Sheet>
   );
 }
 
@@ -199,7 +241,7 @@ function Roster() {
         {pending.map((r) => (
           <div className="item" key={r.name}>
             <Avatar name={r.name} />
-            <div className="grow"><div className="title">{r.name}</div><div className="sub">{r.is_super ? 'wird Super-Admin' : r.is_admin ? 'wird Admin' : 'Mitglied'}{r.is_passive ? ' · passiv' : ''}</div></div>
+            <div className="grow"><div className="title">{withTitle(r)}</div><div className="sub">{r.is_super ? 'wird Super-Admin' : r.is_admin ? 'wird Admin' : 'Mitglied'}{r.is_passive ? ' · passiv' : ''}</div></div>
             <button className="btn sm" onClick={() => run(() => api.saveRosterEntry({ ...r, is_admin: !r.is_admin }))}>{r.is_admin ? 'kein Admin' : 'Admin'}</button>
             <button className="btn danger sm" onClick={async () => (await ask(`${r.name} von der Namensliste streichen?`)) && run(() => api.deleteRosterEntry(r.name))}>✕</button>
           </div>

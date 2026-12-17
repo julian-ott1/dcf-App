@@ -1,5 +1,5 @@
 -- ============================================================================
--- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 3)
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 4)
 -- Enthält alle Änderungen seit dem Grundschema (schema.sql):
 --   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
 --   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin).
@@ -38,6 +38,15 @@ alter table public.member_roster add column if not exists is_passive boolean not
 alter table public.member_roster add column if not exists is_super boolean not null default false;
 alter table public.member_roster add column if not exists is_treasurer boolean not null default false;
 alter table public.member_roster add column if not exists title text;
+
+create table if not exists public.cash_entries (
+  id uuid primary key default gen_random_uuid(),
+  date date not null default current_date,
+  amount numeric(10,2) not null,
+  note text not null,
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now()
+);
 
 create table if not exists public.history_stats (
   year int not null,
@@ -129,6 +138,11 @@ $$;
 alter table public.member_roster enable row level security;
 alter table public.history_stats enable row level security;
 alter table public.event_teams enable row level security;
+alter table public.cash_entries enable row level security;
+drop policy if exists "lesen" on public.cash_entries;
+drop policy if exists "schatzmeister" on public.cash_entries;
+create policy "lesen" on public.cash_entries for select to authenticated using (true);
+create policy "schatzmeister" on public.cash_entries for all to authenticated using (public.is_treasurer()) with check (public.is_treasurer());
 
 do $$
 declare t text;
@@ -215,13 +229,19 @@ begin
     insert into public.app_migrations (name) values ('namensliste');
   end if;
 
-  -- Titel und Schatzmeister
-  if not exists (select 1 from public.app_migrations where name = 'titel') then
-    update public.member_roster set title = 'Schatzmeister', is_treasurer = true where name = 'Otto';
-    update public.member_roster set title = 'El Presidente' where name = 'Waldi';
-    update public.profiles set title = 'Schatzmeister', is_treasurer = true where name = 'Otto';
-    update public.profiles set title = 'El Presidente' where name = 'Waldi';
-    insert into public.app_migrations (name) values ('titel');
+  -- Titel und Schatzmeister (nur wo noch kein Titel gesetzt ist)
+  update public.member_roster set is_treasurer = true where name = 'Otto' and not exists (select 1 from public.app_migrations where name = 'titel');
+  update public.profiles set is_treasurer = true where lower(name) = 'otto' and not exists (select 1 from public.app_migrations where name = 'titel');
+  update public.member_roster set title = 'Schatzmeister' where name = 'Otto' and title is null;
+  update public.member_roster set title = 'El Presidente' where name = 'Waldi' and title is null;
+  update public.profiles set title = 'Schatzmeister' where lower(name) = 'otto' and title is null;
+  update public.profiles set title = 'El Presidente' where lower(name) in ('waldi', 'waldemar') and title is null;
+  insert into public.app_migrations (name) values ('titel') on conflict do nothing;
+
+  -- Kassen-Übertrag
+  if not exists (select 1 from public.app_migrations where name = 'uebertrag') then
+    insert into public.cash_entries (date, amount, note) values ('2026-12-31', 2127.07, 'Übertrag Kassenstand 2026');
+    insert into public.app_migrations (name) values ('uebertrag');
   end if;
 end $$;
 

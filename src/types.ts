@@ -40,9 +40,10 @@ export type Fine = {
 };
 export type Placement = { event_id: string; member_id: string; place: number };
 /** member_id = Mitglied, guest = Name eines Gastes */
+export type CashEntry = { id: string; date: string; amount: number; note: string };
 export type TeamEntry = { event_id: string; member_id?: string | null; guest?: string | null; team: number };
 export type HistoryRow = { year: number; name: string; points: number; evenings: number };
-export type RosterEntry = { name: string; is_admin: boolean; is_super?: boolean; is_passive?: boolean };
+export type RosterEntry = { name: string; is_admin: boolean; is_super?: boolean; is_passive?: boolean; title?: string | null };
 export type Settings = { paypal_me: string; invite_code: string };
 
 export type Snapshot = {
@@ -62,6 +63,8 @@ export type Snapshot = {
   history?: HistoryRow[];
   /** von Hand angepasste Doppel-WM-Teams (sonst automatisch) */
   teams?: TeamEntry[];
+  /** Kassenbuch: Übertrag, Einzahlungen (+) und Ausgaben (−) */
+  cash?: CashEntry[];
 };
 
 export interface Backend {
@@ -87,6 +90,9 @@ export interface Backend {
   saveEvent(ev: Omit<ClubEvent, 'id' | 'status'> & { id?: string }): Promise<void>;
   setAdmin(memberId: string, isAdmin: boolean): Promise<void>;
   setSuper(memberId: string, isSuper: boolean): Promise<void>;
+  setTitle(memberId: string, title: string | null): Promise<void>;
+  saveCash(entry: Omit<CashEntry, 'id'> & { id?: string }): Promise<void>;
+  deleteCash(id: string): Promise<void>;
   setHidden(memberId: string, hidden: boolean): Promise<void>;
   setPassive(memberId: string, passive: boolean): Promise<void>;
   saveRosterEntry(entry: RosterEntry): Promise<void>;
