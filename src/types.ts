@@ -1,5 +1,5 @@
 /** is_hidden = Geräte-Konto (z. B. Tablet): darf als Admin eintragen, taucht aber nirgends als Mitglied auf */
-export type Member = { id: string; name: string; is_admin: boolean; is_hidden?: boolean; /** Super-Admin: darf alles */ is_super?: boolean; /** passiv: nimmt nicht an Abenden teil */ is_passive?: boolean };
+export type Member = { id: string; name: string; is_admin: boolean; is_hidden?: boolean; /** Super-Admin: darf alles */ is_super?: boolean; /** Schatzmeister: darf Zahlungen als bezahlt markieren */ is_treasurer?: boolean; /** Titel, z. B. „Schatzmeister“ */ title?: string | null; /** passiv: nimmt nicht an Abenden teil */ is_passive?: boolean };
 export type EventStatus = 'geplant' | 'laufend' | 'geschlossen';
 export type ClubEvent = {
   id: string;

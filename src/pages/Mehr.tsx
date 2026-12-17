@@ -4,7 +4,7 @@ import { useApp } from '../state';
 import type { Nav } from '../nav';
 import { Avatar, Back, Header } from '../components/ui';
 import { IBook, ILink, IUser, IUsers, IWallet } from '../components/Icons';
-import { fmtShort, money, sortEvents, sum } from '../util';
+import { withTitle, fmtShort, money, sortEvents, sum } from '../util';
 import { resetDemo } from '../data/demo';
 
 export function MehrPage({ nav, onSignOut }: { nav: Nav; onSignOut: () => void }) {
@@ -54,8 +54,8 @@ export function Mitglieder({ nav }: { nav: Nav }) {
           <div className="item" key={m.id} style={{ alignItems: 'flex-start' }}>
             <Avatar name={m.name} />
             <div className="grow">
-              <div className="title">{m.name}</div>
-              <div className="sub">{m.is_super ? 'Super-Admin' : m.is_admin ? 'Admin' : 'Mitglied'}{m.is_passive ? ' · passiv' : ''}</div>
+              <div className="title">{withTitle(m)}</div>
+              <div className="sub">{m.is_treasurer ? 'Kasse · ' : ''}{m.is_super ? 'Super-Admin' : m.is_admin ? 'Admin' : 'Mitglied'}{m.is_passive ? ' · passiv' : ''}</div>
               {me.is_super && m.id !== me.id && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                   <button className="btn sm" onClick={async () => (await ask(`${m.name} ${m.is_admin ? 'die Admin-Rechte entziehen' : 'zum Admin machen'}?\n\nAdmins dürfen am Abend Strafen vergeben.`)) && run(async () => { if (m.is_super) await api.setSuper(m.id, false); await api.setAdmin(m.id, !m.is_admin); })}>

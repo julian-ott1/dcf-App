@@ -3,7 +3,7 @@ import { useApp } from '../state';
 import type { Nav } from '../nav';
 import { Header, Seg } from '../components/ui';
 import { ITrophy } from '../components/Icons';
-import { money, parseDate, ranking, sum, visibleFines } from '../util';
+import { money, parseDate, ranking, sum, visibleFines, withTitle } from '../util';
 
 export function StatistikPage({ nav }: { nav: Nav }) {
   const { data, me } = useApp();
@@ -47,7 +47,7 @@ function Rangliste({ year, meId }: { year: number; meId: string }) {
           <div className="item" key={r.key} style={{ alignItems: 'flex-start', opacity: r.former ? 0.6 : 1 }}>
             <span className="muted" style={{ width: 24, fontSize: 17, paddingTop: 1 }}>{i + 1}</span>
             <div className="grow">
-              <div className="row-between"><span className={'title ' + (r.memberId === meId ? 'me' : '')}>{r.name}{r.memberId === meId ? ' (du)' : ''}{r.former ? ' (ehemalig)' : ''}</span><b style={{ fontSize: 18 }}>{r.points}</b></div>
+              <div className="row-between"><span className={'title ' + (r.memberId === meId ? 'me' : '')}>{r.memberId ? withTitle(data.members.find((m) => m.id === r.memberId)!) : r.name}{r.memberId === meId ? ' · du' : ''}{r.former ? ' (ehemalig)' : ''}</span><b style={{ fontSize: 18 }}>{r.points}</b></div>
               <div className="bar"><i style={{ width: `${(r.points / max) * 100}%` }} /></div>
               <div className="sub">{r.evenings} {r.evenings === 1 ? 'Abend' : 'Abende'} · Ø {r.evenings ? (r.points / r.evenings).toLocaleString('de-DE', { maximumFractionDigits: 1 }) : '0'}{r.wins ? ` · ${r.wins} Siege` : ''}</div>
             </div>

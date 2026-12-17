@@ -4,7 +4,7 @@ import { useApp } from '../state';
 import type { Nav } from '../nav';
 import type { CatalogItem } from '../types';
 import { Avatar, Back, Header, Seg, Sheet } from '../components/ui';
-import { eventLabel, CATEGORIES, dayNum, fmtLong, fmtShort, monthShort, money, paypalLink, sortEvents, sum, visibleFines, groupCatalog } from '../util';
+import { withTitle, eventLabel, CATEGORIES, dayNum, fmtLong, fmtShort, monthShort, money, paypalLink, sortEvents, sum, visibleFines, groupCatalog } from '../util';
 
 type View = 'uebersicht' | 'buch' | 'katalog';
 
@@ -40,7 +40,7 @@ function Overview({ nav }: { nav: Nav }) {
         <button className="item" key={m.id} onClick={() => nav({ tab: 'strafen', view: 'member', id: m.id })}>
           <Avatar name={m.name} />
           <div className="grow">
-            <div className={'title ' + (m.id === me.id ? 'me' : '')}>{m.name}{m.id === me.id ? ' (du)' : ''}</div>
+            <div className={'title ' + (m.id === me.id ? 'me' : '')}>{withTitle(m)}{m.id === me.id ? ' · du' : ''}</div>
             <div className="sub">{evenings ? `${evenings} Abend${evenings > 1 ? 'e' : ''} offen` : 'alles bezahlt'}</div>
           </div>
           <span className={'amount ' + (total ? '' : 'ok')}>{money(total)}</span>
@@ -141,7 +141,7 @@ export function MemberFines({ id, nav }: { id: string; nav: Nav }) {
         {openSum > 0 && m.id === me.id && (pay ? (
           <a className="btn primary block" href={pay} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', marginTop: 12 }}>Jetzt mit PayPal bezahlen</a>
         ) : <div className="muted small">PayPal-Link ist noch nicht hinterlegt (Admin: Mehr › Einstellungen).</div>)}
-        {openSum > 0 && me.is_super && (
+        {openSum > 0 && me.is_treasurer && (
           <button className="btn block" style={{ marginTop: 10 }} onClick={async () => (await ask(`${money(openSum)} von ${m.name} als bezahlt markieren?`)) && run(() => api.setFinesPaid(open.map((f) => f.id), true))}>Alles als bezahlt markieren</button>
         )}
       </div>
@@ -159,7 +159,7 @@ export function MemberFines({ id, nav }: { id: string; nav: Nav }) {
                 <div className="item" key={f.id}>
                   <div className="grow"><div className="title">{f.name}</div><div className="sub">{fmtShort(e.date)}{f.paid ? ' · bezahlt' : ''}</div></div>
                   <span className={'amount ' + (f.paid ? 'ok' : '')} style={{ fontSize: 16 }}>{money(f.amount)}</span>
-                  {me.is_super && <button className="btn sm" onClick={() => run(() => api.setFinesPaid([f.id], !f.paid))}>{f.paid ? 'offen' : 'bezahlt'}</button>}
+                  {me.is_treasurer && <button className="btn sm" onClick={() => run(() => api.setFinesPaid([f.id], !f.paid))}>{f.paid ? 'offen' : 'bezahlt'}</button>}
                 </div>
               ))}
             </div>

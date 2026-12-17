@@ -218,3 +218,6 @@ export const scoredPlace = (s: Snapshot, ev: ClubEvent, place: number) => {
   const gp = Object.values(ev.guest_places ?? {});
   return place - gp.filter((g) => g < place).length;
 };
+
+/** Name mit Titel, z. B. „Otto (Schatzmeister)“ */
+export const withTitle = (m: { name: string; title?: string | null }) => (m.title ? `${m.name} (${m.title})` : m.name);

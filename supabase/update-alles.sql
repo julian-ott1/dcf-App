@@ -1,5 +1,5 @@
 -- ============================================================================
--- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 2)
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 3)
 -- Enthält alle Änderungen seit dem Grundschema (schema.sql):
 --   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
 --   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin).
@@ -14,6 +14,8 @@ alter table public.app_migrations enable row level security;
 alter table public.profiles add column if not exists is_hidden boolean not null default false;
 alter table public.profiles add column if not exists is_passive boolean not null default false;
 alter table public.profiles add column if not exists is_super boolean not null default false;
+alter table public.profiles add column if not exists is_treasurer boolean not null default false;
+alter table public.profiles add column if not exists title text;
 
 alter table public.fine_catalog add column if not exists category text not null default '';
 alter table public.fine_catalog add column if not exists for_all boolean not null default false;
@@ -34,6 +36,8 @@ create table if not exists public.member_roster (
 );
 alter table public.member_roster add column if not exists is_passive boolean not null default false;
 alter table public.member_roster add column if not exists is_super boolean not null default false;
+alter table public.member_roster add column if not exists is_treasurer boolean not null default false;
+alter table public.member_roster add column if not exists title text;
 
 create table if not exists public.history_stats (
   year int not null,
@@ -71,13 +75,20 @@ language sql stable security definer set search_path = public as $$
   select coalesce((select is_super from public.profiles where id = auth.uid()), false);
 $$;
 
+create or replace function public.is_treasurer() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select is_treasurer from public.profiles where id = auth.uid()), false);
+$$;
+
 create or replace function public.protect_admin_flag() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if (new.is_admin is distinct from old.is_admin
       or new.is_super is distinct from old.is_super
       or new.is_hidden is distinct from old.is_hidden
-      or new.is_passive is distinct from old.is_passive)
+      or new.is_passive is distinct from old.is_passive
+      or new.is_treasurer is distinct from old.is_treasurer
+      or new.title is distinct from old.title)
      and auth.uid() is not null  -- SQL Editor / Server darf immer
      and not public.is_super() then
     raise exception 'Nur Super-Admins dürfen das ändern';
@@ -102,12 +113,14 @@ begin
   if not found and not first_user then
     raise exception 'Name steht nicht auf der Mitgliederliste';
   end if;
-  insert into public.profiles (id, name, is_admin, is_super, is_passive)
+  insert into public.profiles (id, name, is_admin, is_super, is_passive, is_treasurer, title)
   values (new.id,
           coalesce(r.name, new.raw_user_meta_data->>'name', 'Mitglied'),
           coalesce(r.is_admin, false) or first_user,
           coalesce(r.is_super, false) or first_user,
-          coalesce(r.is_passive, false));
+          coalesce(r.is_passive, false),
+          coalesce(r.is_treasurer, false),
+          r.title);
   return new;
 end;
 $$;
@@ -128,10 +141,18 @@ begin
     execute format('drop policy if exists "lesen" on public.%I', t);
     execute format('create policy "lesen" on public.%I for select to authenticated using (true)', t);
   end loop;
-  foreach t in array array['events','fine_catalog','placements','member_roster','history_stats','event_teams','fines'] loop
+  foreach t in array array['events','fine_catalog','placements','member_roster','history_stats','event_teams'] loop
     execute format('create policy "super" on public.%I for all to authenticated using (public.is_super()) with check (public.is_super())', t);
   end loop;
 end $$;
+
+-- Strafen: Super-Admin vergibt und löscht, nur der Schatzmeister markiert als bezahlt
+drop policy if exists "super vergeben" on public.fines;
+drop policy if exists "super loeschen" on public.fines;
+drop policy if exists "schatzmeister" on public.fines;
+create policy "super vergeben" on public.fines for insert to authenticated with check (public.is_super());
+create policy "super loeschen" on public.fines for delete to authenticated using (public.is_super());
+create policy "schatzmeister" on public.fines for update to authenticated using (public.is_treasurer()) with check (public.is_treasurer());
 
 create policy "super" on public.settings for update to authenticated using (public.is_super());
 
@@ -192,6 +213,15 @@ begin
     update public.profiles p set is_admin = r.is_admin or p.is_admin, is_super = r.is_super, is_passive = r.is_passive
       from public.member_roster r where lower(r.name) = lower(p.name);
     insert into public.app_migrations (name) values ('namensliste');
+  end if;
+
+  -- Titel und Schatzmeister
+  if not exists (select 1 from public.app_migrations where name = 'titel') then
+    update public.member_roster set title = 'Schatzmeister', is_treasurer = true where name = 'Otto';
+    update public.member_roster set title = 'El Presidente' where name = 'Waldi';
+    update public.profiles set title = 'Schatzmeister', is_treasurer = true where name = 'Otto';
+    update public.profiles set title = 'El Presidente' where name = 'Waldi';
+    insert into public.app_migrations (name) values ('titel');
   end if;
 end $$;
 
