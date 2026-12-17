@@ -4,7 +4,7 @@ import { useApp } from '../state';
 import type { Nav } from '../nav';
 import type { CatalogItem, Member } from '../types';
 import { Avatar, Back, Seg, Sheet } from '../components/ui';
-import { activeMembers, fmtLong, groupCatalog, money, placeFee, sum } from '../util';
+import { participants, fmtLong, groupCatalog, money, placeFee, sum } from '../util';
 
 export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
   const { data, me, api, run } = useApp();
@@ -18,7 +18,7 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
   const fines = data.fines.filter((f) => f.event_id === id);
   const att = data.attendance.filter((a) => a.event_id === id);
   const order = (m: Member) => (att.find((a) => a.member_id === m.id)?.status === 'abgesagt' ? 1 : 0);
-  const members = [...activeMembers(data)].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
+  const members = [...participants(data, id)].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
 
   const close = () => {
     const placed = data.placements.filter((p) => p.event_id === id).length;
@@ -168,12 +168,12 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
   useEffect(() => {
     setPlaces(saved);
   }, [saved]);
-  const n = activeMembers(data).length;
+  const n = participants(data, eventId).length;
   const counts: Record<number, number> = {};
   Object.values(places).forEach((p) => (counts[p] = (counts[p] ?? 0) + 1));
   const dupes = Object.entries(counts).filter(([, c]) => c > 1).map(([p]) => p);
   const absent = (id: string) => (data.attendance.find((a) => a.event_id === eventId && a.member_id === id)?.status === 'dabei' ? 0 : 1);
-  const sorted = [...activeMembers(data)].sort((a, b) => (places[a.id] ?? 99) - (places[b.id] ?? 99) || absent(a.id) - absent(b.id) || a.name.localeCompare(b.name));
+  const sorted = [...participants(data, eventId)].sort((a, b) => (places[a.id] ?? 99) - (places[b.id] ?? 99) || absent(a.id) - absent(b.id) || a.name.localeCompare(b.name));
   const dirty = JSON.stringify(places) !== JSON.stringify(saved);
 
   return (
@@ -256,10 +256,10 @@ function ForAllSheet({ item, eventId, onClose }: { item: CatalogItem; eventId: s
   const { data, api, run } = useApp();
   const present = data.attendance.filter((a) => a.event_id === eventId && a.status === 'dabei').map((a) => a.member_id);
   const placed = data.placements.filter((p) => p.event_id === eventId).map((p) => p.member_id);
-  const initial = present.length ? present : placed.length ? placed : activeMembers(data).map((m) => m.id);
+  const initial = present.length ? present : placed.length ? placed : participants(data, eventId).map((m) => m.id);
   const [who, setWho] = useState<Set<string>>(new Set(initial));
   const [thrower, setThrower] = useState('');
-  const payers = activeMembers(data).filter((m) => who.has(m.id) && m.id !== thrower);
+  const payers = participants(data, eventId).filter((m) => who.has(m.id) && m.id !== thrower);
   const throwerName = data.members.find((m) => m.id === thrower)?.name;
   const toggle = (id: string) => setWho((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const save = () =>
@@ -272,11 +272,11 @@ function ForAllSheet({ item, eventId, onClose }: { item: CatalogItem; eventId: s
       <label className="field"><span>Wer hat geworfen?</span>
         <select className="input" value={thrower} onChange={(e) => setThrower(e.target.value)}>
           <option value="">– bitte wählen –</option>
-          {activeMembers(data).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          {participants(data, eventId).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select></label>
       <div className="muted small" style={{ marginBottom: 8 }}>Anwesend. Alle außer dem Werfer zahlen:</div>
       <div className="chips" style={{ flexWrap: 'wrap' }}>
-        {activeMembers(data).map((m) => (
+        {participants(data, eventId).map((m) => (
           <button key={m.id} className={'chip ' + (who.has(m.id) && m.id !== thrower ? 'on' : '')} style={{ padding: '7px 12px', textDecoration: m.id === thrower ? 'line-through' : 'none' }} disabled={m.id === thrower} onClick={() => toggle(m.id)}>{m.name}</button>
         ))}
       </div>

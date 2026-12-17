@@ -61,7 +61,7 @@ export function Mitglieder({ nav }: { nav: Nav }) {
                   <button className="btn sm" onClick={async () => (await ask(`${m.name} ${m.is_admin ? 'die Admin-Rechte entziehen' : 'zum Admin machen'}?`)) && run(() => api.setAdmin(m.id, !m.is_admin))}>
                     {m.is_admin ? 'Admin entfernen' : 'Zum Admin'}
                   </button>
-                  <button className="btn sm" onClick={async () => (await ask(m.is_passive ? `${m.name} wieder aktiv stellen?` : `${m.name} auf passiv stellen?\n\nPassive Mitglieder tauchen nicht bei Zusagen, Strafen-Vergabe, Platzierungen und in der Rangliste auf.`)) && run(() => api.setPassive(m.id, !m.is_passive))}>
+                  <button className="btn sm" onClick={async () => (await ask(m.is_passive ? `${m.name} wieder aktiv stellen?` : `${m.name} auf passiv stellen?\n\nPassive Mitglieder nehmen nur an Abenden teil, für die sie zugesagt haben (Strafen, Platzierung, Punkte). Sonst tauchen sie nicht auf.`)) && run(() => api.setPassive(m.id, !m.is_passive))}>
                     {m.is_passive ? 'Aktiv stellen' : 'Passiv stellen'}
                   </button>
                   <button className="btn sm" onClick={async () => (await ask(`${m.name} zum Geräte-Konto machen?\n\nDas Konto bekommt Admin-Rechte zum Eintragen, taucht aber nicht mehr als Mitglied auf (keine Rangliste, keine Platzierungen, keine Strafen).`, 'Ja, Gerät')) && run(async () => { await api.setAdmin(m.id, true); await api.setHidden(m.id, true); })}>

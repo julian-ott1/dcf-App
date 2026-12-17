@@ -3,7 +3,7 @@ import { useApp } from '../state';
 import type { Nav } from '../nav';
 import { Avatar, Back, Header, Sheet } from '../components/ui';
 import { NextEventCard } from '../components/NextEventCard';
-import { dayNum, fmtLong, monthShort, money, nextEvent, pointsFor, sortEvents, sum, todayISO, visibleFines, weekdayShort } from '../util';
+import { dayNum, fmtLong, monthShort, money, nextEvent, pointsFor, sortEvents, sum, todayISO, visibleFines, weekdayShort, participants } from '../util';
 
 export function TerminePage({ nav }: { nav: Nav }) {
   const { data, me } = useApp();
@@ -117,7 +117,7 @@ export function EventDetail({ id, nav }: { id: string; nav: Nav }) {
 
       <div className="section-title">Teilnahme</div>
       <div className="list">
-        {data.members.filter((m) => !m.is_passive).map((m) => {
+        {participants(data, id).map((m) => {
           const st = att.find((a) => a.member_id === m.id)?.status;
           return (
             <div className="item" key={m.id}>

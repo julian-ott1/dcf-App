@@ -96,6 +96,11 @@ export const groupCatalog = <T extends { category?: string; sort?: number; name:
 };
 
 export const activeMembers = (s: Snapshot) => s.members.filter((m) => !m.is_passive);
+/** Teilnehmer eines Abends: alle aktiven + passive, die für diesen Abend zugesagt haben */
+export const participants = (s: Snapshot, eventId: string) =>
+  s.members.filter(
+    (m) => !m.is_passive || s.attendance.some((a) => a.event_id === eventId && a.member_id === m.id && a.status === 'dabei'),
+  );
 
 export const sum = (fs: Fine[]) => fs.reduce((a, f) => a + Number(f.amount), 0);
 
