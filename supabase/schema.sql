@@ -38,7 +38,10 @@ create table public.fine_catalog (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   amount numeric(8,2) not null check (amount >= 0),
-  active boolean not null default true
+  active boolean not null default true,
+  category text not null default '',
+  for_all boolean not null default false,
+  sort int not null default 0
 );
 
 create table public.fines (
@@ -144,10 +147,4 @@ create policy "admin" on public.placements for all to authenticated using (publi
 insert into public.events (date, time)
 select d::date, '16:00' from generate_series('2027-01-02'::date, '2027-12-31'::date, interval '28 days') d;
 
--- Beispiel-Strafenkatalog (später in der App anpassen)
-insert into public.fine_catalog (name, amount) values
-  ('Zu spät gekommen', 2.00),
-  ('Abwesend ohne Absage', 5.00),
-  ('Pfeil fallen gelassen', 0.50),
-  ('Board verfehlt', 0.50),
-  ('Handy am Board', 1.00);
+-- Strafenkatalog: siehe migration-2026-12-17-strafenkatalog.sql (ab "delete from")

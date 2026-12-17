@@ -2,14 +2,15 @@ import { ask } from '../components/dialog';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../state';
 import type { Nav } from '../nav';
-import type { Member } from '../types';
+import type { CatalogItem, Member } from '../types';
 import { Avatar, Back, Seg, Sheet } from '../components/ui';
-import { fmtLong, money, placeFee, sum } from '../util';
+import { fmtLong, groupCatalog, money, placeFee, sum } from '../util';
 
 export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
   const { data, me, api, run } = useApp();
   const [tab, setTab] = useState<'strafen' | 'platz' | 'summe'>('strafen');
   const [pick, setPick] = useState<Member | null>(null);
+  const [allItem, setAllItem] = useState<CatalogItem | null>(null);
   const ev = data.events.find((e) => e.id === id);
   if (!me.is_admin) return <><Back onClick={() => nav({ tab: 'start' })} /><div className="card">Nur für Admins.</div></>;
   if (!ev) return <Back onClick={() => nav({ tab: 'start' })} />;
@@ -64,6 +65,20 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
       {tab === 'strafen' && (
         <>
           {closed && <div className="banner">Der Abend ist abgeschlossen. Zum Ändern bitte erst wieder öffnen.</div>}
+          {!closed && data.catalog.some((c) => c.active && c.for_all) && (
+            <>
+              <div className="muted small" style={{ margin: '0 2px 8px', fontWeight: 600 }}>Zahlen alle Anwesenden</div>
+              <div className="grid2" style={{ marginBottom: 16 }}>
+                {data.catalog.filter((c) => c.active && c.for_all).map((c) => (
+                  <button key={c.id} className="tile" style={{ background: 'var(--accent-soft)' }} onClick={() => setAllItem(c)}>
+                    <div style={{ fontWeight: 600 }}>{c.name}</div>
+                    <div className="amount" style={{ fontSize: 15, marginTop: 4 }}>{money(c.amount)} pro Person</div>
+                  </button>
+                ))}
+              </div>
+              <div className="muted small" style={{ margin: '0 2px 8px', fontWeight: 600 }}>Strafe für ein Mitglied</div>
+            </>
+          )}
           <div className="grid2">
             {members.map((m) => {
               const fs = fines.filter((f) => f.member_id === m.id);
@@ -93,6 +108,7 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
 
       {tab === 'summe' && <Summary eventId={id} />}
 
+      {allItem && <ForAllSheet item={allItem} eventId={id} onClose={() => setAllItem(null)} />}
       {pick && <FinePicker member={pick} eventId={id} onClose={() => setPick(null)} />}
     </>
   );
@@ -111,14 +127,19 @@ function FinePicker({ member, eventId, onClose }: { member: Member; eventId: str
   return (
     <Sheet title={`Strafe für ${member.name}`} onClose={onClose}>
       {flash && <div className="banner">✓ {flash} hinzugefügt</div>}
-      <div className="grid2">
-        {data.catalog.filter((c) => c.active).map((c) => (
-          <button key={c.id} className="tile" onClick={() => add(c.id)}>
-            <div>{c.name}</div>
-            <div className="amount" style={{ fontSize: 16, marginTop: 4 }}>{money(c.amount)}</div>
-          </button>
-        ))}
-      </div>
+      {groupCatalog(data.catalog.filter((c) => c.active && !c.for_all)).map(([cat, items]) => (
+        <div key={cat}>
+          <div className="muted small" style={{ margin: '12px 2px 8px', fontWeight: 600 }}>{cat}</div>
+          <div className="grid2">
+            {items.map((c) => (
+              <button key={c.id} className="tile" onClick={() => add(c.id)}>
+                <div>{c.name}</div>
+                <div className="amount" style={{ fontSize: 16, marginTop: 4 }}>{money(c.amount)}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
       {mine.length > 0 && (
         <>
           <div className="section-title" style={{ fontSize: 18 }}>Heute: {money(sum(mine))}</div>
@@ -227,5 +248,41 @@ function Summary({ eventId }: { eventId: string }) {
       </div>
       <p className="muted small">Nach „Abend abschließen“ sieht jedes Mitglied seinen Betrag und kann ihn per PayPal bezahlen.</p>
     </>
+  );
+}
+
+/** Strafen wie 180 / High Finish: zahlen alle Anwesenden außer dem Werfer */
+function ForAllSheet({ item, eventId, onClose }: { item: CatalogItem; eventId: string; onClose: () => void }) {
+  const { data, api, run } = useApp();
+  const present = data.attendance.filter((a) => a.event_id === eventId && a.status === 'dabei').map((a) => a.member_id);
+  const placed = data.placements.filter((p) => p.event_id === eventId).map((p) => p.member_id);
+  const initial = present.length ? present : placed.length ? placed : data.members.map((m) => m.id);
+  const [who, setWho] = useState<Set<string>>(new Set(initial));
+  const [thrower, setThrower] = useState('');
+  const payers = data.members.filter((m) => who.has(m.id) && m.id !== thrower);
+  const throwerName = data.members.find((m) => m.id === thrower)?.name;
+  const toggle = (id: string) => setWho((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const save = () =>
+    run(async () => {
+      const it = { ...item, name: throwerName ? `${item.name} (${throwerName})` : item.name };
+      for (const m of payers) await api.addFine(eventId, m.id, it);
+    }).then(onClose);
+  return (
+    <Sheet title={`${item.name} · ${money(item.amount)} pro Person`} onClose={onClose}>
+      <label className="field"><span>Wer hat geworfen?</span>
+        <select className="input" value={thrower} onChange={(e) => setThrower(e.target.value)}>
+          <option value="">– bitte wählen –</option>
+          {data.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select></label>
+      <div className="muted small" style={{ marginBottom: 8 }}>Anwesend. Alle außer dem Werfer zahlen:</div>
+      <div className="chips" style={{ flexWrap: 'wrap' }}>
+        {data.members.map((m) => (
+          <button key={m.id} className={'chip ' + (who.has(m.id) && m.id !== thrower ? 'on' : '')} style={{ padding: '7px 12px', textDecoration: m.id === thrower ? 'line-through' : 'none' }} disabled={m.id === thrower} onClick={() => toggle(m.id)}>{m.name}</button>
+        ))}
+      </div>
+      <button className="btn primary block" disabled={!thrower || !payers.length} onClick={save}>
+        Bei {payers.length} Personen eintragen ({money(payers.length * item.amount)})
+      </button>
+    </Sheet>
   );
 }

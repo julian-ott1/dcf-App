@@ -41,7 +41,7 @@ export const supabaseBackend: Backend = {
       sb.from('profiles').select('*').order('name'),
       sb.from('events').select('*').order('date'),
       sb.from('attendance').select('event_id,member_id,status'),
-      sb.from('fine_catalog').select('*').order('name'),
+      sb.from('fine_catalog').select('*'),
       sb.from('fines').select('*').order('created_at'),
       sb.from('placements').select('event_id,member_id,place'),
       sb.rpc('get_settings').maybeSingle(),

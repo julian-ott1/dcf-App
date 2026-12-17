@@ -74,6 +74,27 @@ export const PLACE_FEE_STEP = 0.5;
 export const placeFee = (place: number) => Math.max(0, place - 1) * PLACE_FEE_STEP;
 export const placeFeeName = (place: number) => `Platzierung (${place}. Platz)`;
 
+export const CATEGORIES = ['Im Spiel', 'Von allen getragen', 'Außerhalb des Spiels'];
+export const sortCatalog = <T extends { category?: string; sort?: number; name: string }>(items: T[]) =>
+  [...items].sort(
+    (a, b) =>
+      catIndex(a.category) - catIndex(b.category) || (a.sort ?? 0) - (b.sort ?? 0) || a.name.localeCompare(b.name),
+  );
+const catIndex = (c?: string) => {
+  const i = CATEGORIES.indexOf(c ?? '');
+  return i < 0 ? 99 : i;
+};
+export const groupCatalog = <T extends { category?: string; sort?: number; name: string }>(items: T[]) => {
+  const out: [string, T[]][] = [];
+  for (const it of sortCatalog(items)) {
+    const c = it.category || 'Sonstiges';
+    const g = out.find((x) => x[0] === c);
+    if (g) g[1].push(it);
+    else out.push([c, [it]]);
+  }
+  return out;
+};
+
 export const sum = (fs: Fine[]) => fs.reduce((a, f) => a + Number(f.amount), 0);
 
 export const visibleFines = (s: Snapshot, isAdmin: boolean) => {

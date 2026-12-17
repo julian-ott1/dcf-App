@@ -1,7 +1,7 @@
 import type { Backend, CatalogItem, Snapshot } from '../types';
 import { generateDates, placeFee, placeFeeName } from '../util';
 
-const KEY = 'dcf-demo-v2';
+const KEY = 'dcf-demo-v3';
 const USER_KEY = 'dcf-demo-user';
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -10,20 +10,31 @@ const NAMES = [
   'Heiko', 'Ingo', 'Jens', 'Kai', 'Lars', 'Marco', 'Nico', 'Olli',
 ];
 
-const CATALOG: [string, number][] = [
-  ['Zu spät gekommen', 2],
-  ['Abwesend ohne Absage', 5],
-  ['Pfeil fallen gelassen', 0.5],
-  ['Board verfehlt', 0.5],
-  ['Bust (überworfen)', 0.5],
-  ['Handy am Board', 1],
-  ['Letzter Platz', 2],
+const S = 'Im Spiel', A = 'Von allen getragen', O = 'Außerhalb des Spiels';
+const CATALOG: [string, number, string][] = [
+  ['Fehlende Anwesenheit im Spiel (je 5 Min.)', 1.5, S],
+  ['Unter 10 Würfe (außer Checkout-Bereich)', 1.5, S],
+  ['Pfeil in der Wand', 1.5, S],
+  ['Pfeil fällt auf den Boden', 1.5, S],
+  ['Falsches Ausbullen (außerhalb Triplekreis)', 1.5, S],
+  ['Bullseye beim Ausbullen', 1.5, S],
+  ['180 geworfen', 4.5, A],
+  ['High Finish geworfen', 1.5, A],
+  ['Erster Klogang', 1.5, O],
+  ['Zu spätes Erscheinen', 5, O],
+  ['Je weitere 15 Min. Verspätung', 1.5, O],
+  ['Verlassen nach Gruppenphase', 20, O],
+  ['Verlassen nach Viertelfinale', 15, O],
+  ['Verlassen nach Halbfinale', 10, O],
+  ['Absage ohne Ankündigung', 50, O],
+  ['Trikot vergessen', 20, O],
+  ['Wanderpokal vergessen', 50, O],
 ];
 
 function seed(): Snapshot {
   const members = NAMES.map((name, i) => ({ id: uid(), name, is_admin: i < 5 }));
   const events = generateDates().map((date) => ({ id: uid(), date, time: '16:00', title: 'Dartabend', status: 'geplant' as const }));
-  const catalog: CatalogItem[] = CATALOG.map(([name, amount]) => ({ id: uid(), name, amount, active: true }));
+  const catalog: CatalogItem[] = CATALOG.map(([name, amount, category], i) => ({ id: uid(), name, amount, active: true, category, for_all: category === A, sort: i }));
   return {
     members,
     events,

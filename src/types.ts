@@ -4,7 +4,17 @@ export type EventStatus = 'geplant' | 'laufend' | 'geschlossen';
 export type ClubEvent = { id: string; date: string; time: string; title: string; status: EventStatus };
 export type RSVP = 'dabei' | 'abgesagt';
 export type Attendance = { event_id: string; member_id: string; status: RSVP };
-export type CatalogItem = { id: string; name: string; amount: number; active: boolean };
+export type CatalogItem = {
+  id: string;
+  name: string;
+  amount: number;
+  active: boolean;
+  /** Abschnitt im Katalog, z. B. „Im Spiel“ */
+  category?: string;
+  /** true = wird allen Anwesenden eingetragen (z. B. 180, High Finish) */
+  for_all?: boolean;
+  sort?: number;
+};
 export type Fine = {
   id: string;
   event_id: string;
