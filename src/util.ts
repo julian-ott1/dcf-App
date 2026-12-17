@@ -1,0 +1,97 @@
+import type { ClubEvent, Fine, Placement, Snapshot } from './types';
+
+const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+export const money = (n: number) => eur.format(n);
+
+export const parseDate = (d: string) => new Date(d + 'T12:00:00');
+export const fmtLong = (d: string) =>
+  parseDate(d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+export const fmtShort = (d: string) =>
+  parseDate(d).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+export const dayNum = (d: string) => parseDate(d).getDate();
+export const monthShort = (d: string) =>
+  parseDate(d).toLocaleDateString('de-DE', { month: 'short' }).replace('.', '');
+export const weekdayShort = (d: string) =>
+  parseDate(d).toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
+
+export const todayISO = () => {
+  const t = new Date();
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+};
+
+export const daysUntil = (d: string) => {
+  const ms = parseDate(d).getTime() - parseDate(todayISO()).getTime();
+  return Math.round(ms / 86400000);
+};
+
+export const inDays = (n: number) => (n === 0 ? 'heute' : n === 1 ? 'morgen' : n < 0 ? 'vorbei' : `in ${n} Tagen`);
+
+/** Fixe Termine: Samstage im 4-Wochen-Rhythmus ab 02.01.2027 */
+export function generateDates(start = '2027-01-02', count = 13): string[] {
+  const out: string[] = [];
+  const d = parseDate(start);
+  for (let i = 0; i < count; i++) {
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+    d.setDate(d.getDate() + 28);
+  }
+  return out;
+}
+
+export const sortEvents = (evs: ClubEvent[]) => [...evs].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+
+export function nextEvent(s: Snapshot): ClubEvent | undefined {
+  const t = todayISO();
+  return sortEvents(s.events).find((e) => e.status !== 'geschlossen' && e.date >= t) ??
+    sortEvents(s.events).find((e) => e.status === 'laufend');
+}
+
+export function lastClosedEvent(s: Snapshot): ClubEvent | undefined {
+  return sortEvents(s.events).filter((e) => e.status === 'geschlossen').pop();
+}
+
+/** Punkte pro Abend: Platz 1 = 16 Punkte ... Platz 16 = 1 Punkt */
+export const pointsFor = (place: number) => Math.max(0, 17 - place);
+
+export function ranking(s: Snapshot, year: number) {
+  const closed = new Set(
+    s.events.filter((e) => e.status === 'geschlossen' && parseDate(e.date).getFullYear() === year).map((e) => e.id),
+  );
+  const rows = s.members.map((m) => {
+    const ps = s.placements.filter((p: Placement) => p.member_id === m.id && closed.has(p.event_id));
+    return {
+      member: m,
+      points: ps.reduce((a, p) => a + pointsFor(p.place), 0),
+      evenings: ps.length,
+      wins: ps.filter((p) => p.place === 1).length,
+      best: ps.length ? Math.min(...ps.map((p) => p.place)) : null,
+    };
+  });
+  return rows.sort((a, b) => b.points - a.points || b.wins - a.wins || a.member.name.localeCompare(b.member.name));
+}
+
+export const sum = (fs: Fine[]) => fs.reduce((a, f) => a + Number(f.amount), 0);
+
+export const visibleFines = (s: Snapshot, isAdmin: boolean) => {
+  if (isAdmin) return s.fines;
+  const closed = new Set(s.events.filter((e) => e.status === 'geschlossen').map((e) => e.id));
+  return s.fines.filter((f) => closed.has(f.event_id));
+};
+
+export const initials = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
+
+export const paypalLink = (paypalMe: string, amount: number) => {
+  const handle = paypalMe.replace(/^https?:\/\/(www\.)?paypal\.me\//i, '').replace(/\/.*$/, '').trim();
+  if (!handle) return null;
+  return `https://paypal.me/${encodeURIComponent(handle)}/${amount.toFixed(2)}EUR`;
+};
+
+export const slug = (name: string) =>
+  name
+    .trim()
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+|\.+$/g, '');

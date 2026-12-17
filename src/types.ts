@@ -1,0 +1,49 @@
+export type Member = { id: string; name: string; is_admin: boolean };
+export type EventStatus = 'geplant' | 'laufend' | 'geschlossen';
+export type ClubEvent = { id: string; date: string; time: string; title: string; status: EventStatus };
+export type RSVP = 'dabei' | 'abgesagt';
+export type Attendance = { event_id: string; member_id: string; status: RSVP };
+export type CatalogItem = { id: string; name: string; amount: number; active: boolean };
+export type Fine = {
+  id: string;
+  event_id: string;
+  member_id: string;
+  name: string;
+  amount: number;
+  created_at: string;
+  paid: boolean;
+};
+export type Placement = { event_id: string; member_id: string; place: number };
+export type Settings = { paypal_me: string; invite_code: string };
+
+export type Snapshot = {
+  members: Member[];
+  events: ClubEvent[];
+  attendance: Attendance[];
+  catalog: CatalogItem[];
+  fines: Fine[];
+  placements: Placement[];
+  settings: Settings;
+};
+
+export interface Backend {
+  mode: 'demo' | 'live';
+  currentUserId(): Promise<string | null>;
+  signIn(name: string, password: string): Promise<void>;
+  signUp(name: string, password: string, invite: string): Promise<void>;
+  signOut(): Promise<void>;
+  load(): Promise<Snapshot>;
+  setAttendance(eventId: string, status: RSVP | null): Promise<void>;
+  addFine(eventId: string, memberId: string, item: CatalogItem): Promise<void>;
+  deleteFine(id: string): Promise<void>;
+  setFinesPaid(ids: string[], paid: boolean): Promise<void>;
+  saveCatalogItem(item: Omit<CatalogItem, 'id'> & { id?: string }): Promise<void>;
+  deleteCatalogItem(id: string): Promise<void>;
+  savePlacements(eventId: string, placements: { member_id: string; place: number }[]): Promise<void>;
+  setEventStatus(eventId: string, status: EventStatus): Promise<void>;
+  saveEvent(ev: Omit<ClubEvent, 'id' | 'status'> & { id?: string }): Promise<void>;
+  setAdmin(memberId: string, isAdmin: boolean): Promise<void>;
+  renameMe(name: string): Promise<void>;
+  changePassword(password: string): Promise<void>;
+  saveSettings(s: Partial<Settings>): Promise<void>;
+}

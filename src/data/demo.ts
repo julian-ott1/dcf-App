@@ -1,0 +1,128 @@
+import type { Backend, CatalogItem, Snapshot } from '../types';
+import { generateDates } from '../util';
+
+const KEY = 'dcf-demo-v1';
+const USER_KEY = 'dcf-demo-user';
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+const NAMES = [
+  'Julian', 'Andreas', 'Benni', 'Chris', 'Dennis', 'Eddy', 'Frank', 'Gerd',
+  'Heiko', 'Ingo', 'Jens', 'Kai', 'Lars', 'Marco', 'Nico', 'Olli',
+];
+
+const CATALOG: [string, number][] = [
+  ['Zu spät gekommen', 2],
+  ['Abwesend ohne Absage', 5],
+  ['Pfeil fallen gelassen', 0.5],
+  ['Board verfehlt', 0.5],
+  ['Bust (überworfen)', 0.5],
+  ['Handy am Board', 1],
+  ['Letzter Platz', 2],
+];
+
+function seed(): Snapshot {
+  const members = NAMES.map((name, i) => ({ id: uid(), name, is_admin: i < 5 }));
+  const events = generateDates().map((date) => ({ id: uid(), date, time: '18:00', title: 'Dartabend', status: 'geplant' as const }));
+  const catalog: CatalogItem[] = CATALOG.map(([name, amount]) => ({ id: uid(), name, amount, active: true }));
+  return {
+    members,
+    events,
+    attendance: [],
+    catalog,
+    fines: [],
+    placements: [],
+    settings: { paypal_me: '', invite_code: 'DEMO' },
+  };
+}
+
+// Falls localStorage nicht verfügbar ist (z. B. privater Modus), bleiben die Daten nur im Speicher.
+const mem = new Map<string, string>();
+const store = {
+  get: (k: string) => { try { return localStorage.getItem(k); } catch { return mem.get(k) ?? null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { mem.set(k, v); } },
+  del: (k: string) => { try { store.del(k); } catch { mem.delete(k); } },
+};
+function read(): Snapshot {
+  const raw = store.get(KEY);
+  if (raw) return JSON.parse(raw);
+  const s = seed();
+  store.set(KEY, JSON.stringify(s));
+  return s;
+}
+function write(s: Snapshot) {
+  store.set(KEY, JSON.stringify(s));
+}
+function mutate(fn: (s: Snapshot) => void) {
+  const s = read();
+  fn(s);
+  write(s);
+  return Promise.resolve();
+}
+const me = () => store.get(USER_KEY);
+
+export const demoBackend: Backend = {
+  mode: 'demo',
+  currentUserId: async () => {
+    const id = me();
+    return id && read().members.some((m) => m.id === id) ? id : null;
+  },
+  async signIn(name) {
+    const m = read().members.find((x) => x.name.toLowerCase() === name.trim().toLowerCase());
+    if (!m) throw new Error('Mitglied nicht gefunden.');
+    store.set(USER_KEY, m.id);
+  },
+  async signUp(name) {
+    const id = uid();
+    await mutate((s) => s.members.push({ id, name: name.trim(), is_admin: false }));
+    store.set(USER_KEY, id);
+  },
+  async signOut() {
+    store.del(USER_KEY);
+  },
+  load: async () => read(),
+  setAttendance: (eventId, status) =>
+    mutate((s) => {
+      const uidMe = me()!;
+      s.attendance = s.attendance.filter((a) => !(a.event_id === eventId && a.member_id === uidMe));
+      if (status) s.attendance.push({ event_id: eventId, member_id: uidMe, status });
+    }),
+  addFine: (eventId, memberId, item) =>
+    mutate((s) =>
+      s.fines.push({
+        id: uid(),
+        event_id: eventId,
+        member_id: memberId,
+        name: item.name,
+        amount: item.amount,
+        created_at: new Date().toISOString(),
+        paid: false,
+      }),
+    ),
+  deleteFine: (id) => mutate((s) => void (s.fines = s.fines.filter((f) => f.id !== id))),
+  setFinesPaid: (ids, paid) => mutate((s) => s.fines.forEach((f) => ids.includes(f.id) && (f.paid = paid))),
+  saveCatalogItem: (item) =>
+    mutate((s) => {
+      if (item.id) s.catalog = s.catalog.map((c) => (c.id === item.id ? { ...c, ...item, id: c.id } : c));
+      else s.catalog.push({ ...item, id: uid() });
+    }),
+  deleteCatalogItem: (id) => mutate((s) => void (s.catalog = s.catalog.filter((c) => c.id !== id))),
+  savePlacements: (eventId, list) =>
+    mutate((s) => {
+      s.placements = s.placements.filter((p) => p.event_id !== eventId).concat(list.map((p) => ({ ...p, event_id: eventId })));
+    }),
+  setEventStatus: (eventId, status) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.status = status))),
+  saveEvent: (ev) =>
+    mutate((s) => {
+      if (ev.id) s.events = s.events.map((e) => (e.id === ev.id ? { ...e, ...ev, id: e.id } : e));
+      else s.events.push({ ...ev, id: uid(), status: 'geplant' });
+    }),
+  setAdmin: (memberId, isAdmin) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.is_admin = isAdmin))),
+  renameMe: (name) => mutate((s) => s.members.forEach((m) => m.id === me() && (m.name = name))),
+  changePassword: async () => {},
+  saveSettings: (p) => mutate((s) => void (s.settings = { ...s.settings, ...p })),
+};
+
+export const resetDemo = () => {
+  store.del(KEY);
+  store.del(USER_KEY);
+};

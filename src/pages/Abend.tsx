@@ -1,0 +1,180 @@
+import { ask } from '../components/dialog';
+import { useEffect, useMemo, useState } from 'react';
+import { useApp } from '../state';
+import type { Nav } from '../nav';
+import type { Member } from '../types';
+import { Avatar, Back, Seg, Sheet } from '../components/ui';
+import { fmtLong, money, sum } from '../util';
+
+export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
+  const { data, me, api, run } = useApp();
+  const [tab, setTab] = useState<'strafen' | 'platz'>('strafen');
+  const [pick, setPick] = useState<Member | null>(null);
+  const ev = data.events.find((e) => e.id === id);
+  if (!me.is_admin) return <><Back onClick={() => nav({ tab: 'start' })} /><div className="card">Nur für Admins.</div></>;
+  if (!ev) return <Back onClick={() => nav({ tab: 'start' })} />;
+  const closed = ev.status === 'geschlossen';
+  const fines = data.fines.filter((f) => f.event_id === id);
+  const att = data.attendance.filter((a) => a.event_id === id);
+  const order = (m: Member) => (att.find((a) => a.member_id === m.id)?.status === 'abgesagt' ? 1 : 0);
+  const members = [...data.members].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
+
+  const close = () => {
+    const placed = data.placements.filter((p) => p.event_id === id).length;
+    const msg = `Abend vom ${fmtLong(ev.date)} abschließen?\n\n${placed} Platzierungen und ${fines.length} Strafen (${money(sum(fines))}) werden für alle Mitglieder sichtbar.`;
+    ask(msg, 'Abschließen').then((ok) => {
+      if (ok) run(() => api.setEventStatus(id, 'geschlossen'));
+    });
+  };
+
+  return (
+    <>
+      <Back onClick={() => nav({ tab: 'start' })} label="Start" />
+      <div className="card hero">
+        <div className="row-between">
+          <span className="eyebrow">Abend verwalten</span>
+          <span className="pill">{closed ? 'abgeschlossen' : ev.status === 'laufend' ? 'läuft' : 'geplant'}</span>
+        </div>
+        <div className="big-date">{fmtLong(ev.date)}</div>
+        <div className="muted">{fines.length} Strafen · {money(sum(fines))}</div>
+        <div style={{ marginTop: 16 }}>
+          {ev.status === 'geplant' && <button className="btn primary block" onClick={() => run(() => api.setEventStatus(id, 'laufend'))}>Abend starten</button>}
+          {ev.status === 'laufend' && <button className="btn green block" onClick={close}>Abend abschließen</button>}
+          {closed && (
+            <button className="btn block" onClick={async () => (await ask('Abend wieder öffnen? Strafen sind dann für Mitglieder wieder ausgeblendet.')) && run(() => api.setEventStatus(id, 'laufend'))}>
+              Abend wieder öffnen
+            </button>
+          )}
+        </div>
+      </div>
+
+      <Seg value={tab} onChange={setTab} options={[['strafen', 'Strafen vergeben'], ['platz', 'Platzierungen']]} />
+
+      {tab === 'strafen' && (
+        <>
+          {closed && <div className="banner">Der Abend ist abgeschlossen. Zum Ändern bitte erst wieder öffnen.</div>}
+          <div className="grid2">
+            {members.map((m) => {
+              const fs = fines.filter((f) => f.member_id === m.id);
+              return (
+                <button key={m.id} className="tile" disabled={closed} onClick={() => setPick(m)} style={{ opacity: order(m) ? 0.5 : 1 }}>
+                  <div style={{ fontWeight: 600 }}>{m.name}</div>
+                  <div className={fs.length ? 'amount' : 'muted'} style={{ fontSize: 15, marginTop: 4 }}>{fs.length ? `${money(sum(fs))} · ${fs.length}×` : '–'}</div>
+                </button>
+              );
+            })}
+          </div>
+          <div className="section-title">Alle Strafen des Abends</div>
+          <div className="list">
+            {[...fines].reverse().map((f) => (
+              <div className="item" key={f.id}>
+                <div className="grow"><div className="title">{data.members.find((m) => m.id === f.member_id)?.name}</div><div className="sub">{f.name}</div></div>
+                <span className="amount" style={{ fontSize: 16 }}>{money(f.amount)}</span>
+                {!closed && <button className="btn danger sm" onClick={() => run(() => api.deleteFine(f.id))}>✕</button>}
+              </div>
+            ))}
+            {fines.length === 0 && <div className="item muted">Noch keine Strafen.</div>}
+          </div>
+        </>
+      )}
+
+      {tab === 'platz' && <Placements eventId={id} disabled={closed} />}
+
+      {pick && <FinePicker member={pick} eventId={id} onClose={() => setPick(null)} />}
+    </>
+  );
+}
+
+function FinePicker({ member, eventId, onClose }: { member: Member; eventId: string; onClose: () => void }) {
+  const { data, api, run } = useApp();
+  const [flash, setFlash] = useState<string | null>(null);
+  const mine = data.fines.filter((f) => f.event_id === eventId && f.member_id === member.id);
+  const add = (itemId: string) => {
+    const item = data.catalog.find((c) => c.id === itemId)!;
+    run(() => api.addFine(eventId, member.id, item));
+    setFlash(item.name);
+    setTimeout(() => setFlash(null), 1200);
+  };
+  return (
+    <Sheet title={`Strafe für ${member.name}`} onClose={onClose}>
+      {flash && <div className="banner">✓ {flash} hinzugefügt</div>}
+      <div className="grid2">
+        {data.catalog.filter((c) => c.active).map((c) => (
+          <button key={c.id} className="tile" onClick={() => add(c.id)}>
+            <div>{c.name}</div>
+            <div className="amount" style={{ fontSize: 16, marginTop: 4 }}>{money(c.amount)}</div>
+          </button>
+        ))}
+      </div>
+      {mine.length > 0 && (
+        <>
+          <div className="section-title" style={{ fontSize: 18 }}>Heute: {money(sum(mine))}</div>
+          <div className="list" style={{ background: 'var(--card2)' }}>
+            {mine.map((f) => (
+              <div className="item" key={f.id}>
+                <div className="grow">{f.name}</div>
+                <span>{money(f.amount)}</span>
+                <button className="btn danger sm" onClick={() => run(() => api.deleteFine(f.id))}>✕</button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+function Placements({ eventId, disabled }: { eventId: string; disabled: boolean }) {
+  const { data, api, run } = useApp();
+  const saved = useMemo(
+    () => Object.fromEntries(data.placements.filter((p) => p.event_id === eventId).map((p) => [p.member_id, p.place])),
+    [data.placements, eventId],
+  );
+  const [places, setPlaces] = useState<Record<string, number>>(saved);
+  useEffect(() => {
+    setPlaces(saved);
+  }, [saved]);
+  const n = data.members.length;
+  const counts: Record<number, number> = {};
+  Object.values(places).forEach((p) => (counts[p] = (counts[p] ?? 0) + 1));
+  const dupes = Object.entries(counts).filter(([, c]) => c > 1).map(([p]) => p);
+  const sorted = [...data.members].sort((a, b) => (places[a.id] ?? 99) - (places[b.id] ?? 99) || a.name.localeCompare(b.name));
+  const dirty = JSON.stringify(places) !== JSON.stringify(saved);
+
+  return (
+    <>
+      <div className="banner">Platz 1 bis {n} manuell eintragen (Liga oder K.O.). Wer nicht dabei war, bleibt auf „–“.</div>
+      <div className="list">
+        {sorted.map((m) => (
+          <div className="item" key={m.id}>
+            <Avatar name={m.name} />
+            <div className="grow title">{m.name}</div>
+            <select
+              className="place-select"
+              disabled={disabled}
+              value={places[m.id] ?? ''}
+              onChange={(e) => {
+                const v = e.target.value;
+                setPlaces((p) => {
+                  const c = { ...p };
+                  if (v) c[m.id] = Number(v);
+                  else delete c[m.id];
+                  return c;
+                });
+              }}
+            >
+              <option value="">–</option>
+              {Array.from({ length: n }, (_, i) => i + 1).map((i) => <option key={i} value={i}>{i}.</option>)}
+            </select>
+          </div>
+        ))}
+      </div>
+      {dupes.length > 0 && <p className="error">Platz {dupes.join(', ')} ist doppelt vergeben (bei K.O. z. B. zwei 3. Plätze ist das okay).</p>}
+      {!disabled && (
+        <button className="btn primary block" disabled={!dirty} onClick={() => run(() => api.savePlacements(eventId, Object.entries(places).map(([member_id, place]) => ({ member_id, place }))))}>
+          {dirty ? 'Platzierungen speichern' : 'Gespeichert'}
+        </button>
+      )}
+    </>
+  );
+}

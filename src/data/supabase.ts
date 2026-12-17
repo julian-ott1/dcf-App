@@ -1,0 +1,104 @@
+import { createClient } from '@supabase/supabase-js';
+import type { Backend, Snapshot } from '../types';
+import { slug } from '../util';
+
+const url = import.meta.env.VITE_SUPABASE_URL as string;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+const sb = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } });
+
+/** Supabase braucht intern eine E-Mail. Mitglieder melden sich nur mit Name + Passwort an. */
+const loginEmail = (name: string) => `${slug(name)}@mitglied.dcf-frohnhausen.de`;
+
+const check = <T,>(r: { data: T; error: { message: string } | null }) => {
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
+};
+
+const myId = async () => (await sb.auth.getSession()).data.session?.user.id ?? null;
+
+export const supabaseBackend: Backend = {
+  mode: 'live',
+  currentUserId: myId,
+  async signIn(name, password) {
+    const r = await sb.auth.signInWithPassword({ email: loginEmail(name), password });
+    if (r.error) throw new Error('Name oder Passwort falsch.');
+  },
+  async signUp(name, password, invite) {
+    if (!slug(name)) throw new Error('Bitte einen Namen eingeben.');
+    const r = await sb.auth.signUp({ email: loginEmail(name), password, options: { data: { name: name.trim(), invite } } });
+    if (r.error) {
+      if (/already/i.test(r.error.message)) throw new Error('Diesen Namen gibt es schon.');
+      if (/invite|einladung|database error/i.test(r.error.message)) throw new Error('Einladungslink ungültig.');
+      throw new Error(r.error.message);
+    }
+    if (!r.data.session) await this.signIn(name, password);
+  },
+  async signOut() {
+    await sb.auth.signOut();
+  },
+  async load(): Promise<Snapshot> {
+    const [members, events, attendance, catalog, fines, placements, settings] = await Promise.all([
+      sb.from('profiles').select('id,name,is_admin').order('name'),
+      sb.from('events').select('*').order('date'),
+      sb.from('attendance').select('event_id,member_id,status'),
+      sb.from('fine_catalog').select('*').order('name'),
+      sb.from('fines').select('*').order('created_at'),
+      sb.from('placements').select('event_id,member_id,place'),
+      sb.rpc('get_settings').maybeSingle(),
+    ]);
+    return {
+      members: check(members) ?? [],
+      events: (check(events) ?? []).map((e: { time: string }) => ({ ...e, time: e.time.slice(0, 5) })),
+      attendance: check(attendance) ?? [],
+      catalog: (check(catalog) ?? []).map((c: { amount: number | string }) => ({ ...c, amount: Number(c.amount) })),
+      fines: (check(fines) ?? []).map((f: { amount: number | string }) => ({ ...f, amount: Number(f.amount) })),
+      placements: check(placements) ?? [],
+      settings: check(settings) ?? { paypal_me: '', invite_code: '' },
+    } as Snapshot;
+  },
+  async setAttendance(eventId, status) {
+    const id = await myId();
+    if (status) check(await sb.from('attendance').upsert({ event_id: eventId, member_id: id, status }));
+    else check(await sb.from('attendance').delete().match({ event_id: eventId, member_id: id }));
+  },
+  async addFine(eventId, memberId, item) {
+    check(await sb.from('fines').insert({ event_id: eventId, member_id: memberId, name: item.name, amount: item.amount }));
+  },
+  async deleteFine(id) {
+    check(await sb.from('fines').delete().eq('id', id));
+  },
+  async setFinesPaid(ids, paid) {
+    check(await sb.from('fines').update({ paid }).in('id', ids));
+  },
+  async saveCatalogItem(item) {
+    if (item.id) check(await sb.from('fine_catalog').update(item).eq('id', item.id));
+    else check(await sb.from('fine_catalog').insert(item));
+  },
+  async deleteCatalogItem(id) {
+    check(await sb.from('fine_catalog').delete().eq('id', id));
+  },
+  async savePlacements(eventId, list) {
+    check(await sb.from('placements').delete().eq('event_id', eventId));
+    if (list.length) check(await sb.from('placements').insert(list.map((p) => ({ ...p, event_id: eventId }))));
+  },
+  async setEventStatus(eventId, status) {
+    check(await sb.from('events').update({ status }).eq('id', eventId));
+  },
+  async saveEvent(ev) {
+    if (ev.id) check(await sb.from('events').update(ev).eq('id', ev.id));
+    else check(await sb.from('events').insert(ev));
+  },
+  async setAdmin(memberId, isAdmin) {
+    check(await sb.from('profiles').update({ is_admin: isAdmin }).eq('id', memberId));
+  },
+  async renameMe(name) {
+    check(await sb.from('profiles').update({ name }).eq('id', await myId()));
+  },
+  async changePassword(password) {
+    const r = await sb.auth.updateUser({ password });
+    if (r.error) throw new Error(r.error.message);
+  },
+  async saveSettings(s) {
+    check(await sb.from('settings').update(s).eq('id', 1));
+  },
+};
