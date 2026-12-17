@@ -1,9 +1,9 @@
 -- ============================================================================
--- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 8)
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 9)
 -- Enthält alle Änderungen seit dem Grundschema (schema.sql):
 --   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
 --   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin),
---   Kasse, Titel, Profilfotos, Geburtstage, Schwarzes Brett + Abstimmung.
+--   Kasse, Titel, Profilfotos, Geburtstage, Schwarzes Brett + Abstimmung, Live-Link.
 -- Kann gefahrlos mehrfach ausgeführt werden. Einmalige Daten-Schritte
 -- (Katalog, Namensliste, Rollen) laufen nur beim ersten Mal.
 -- ============================================================================
@@ -367,5 +367,19 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.get_vote_results() from public, anon;
 grant execute on function public.get_vote_results() to authenticated;
+
+-- ---------- Live-Link (z. B. 3K-Darts-Liveticker) ----------
+alter table public.events add column if not exists live_url text;
+-- alle Admins dürfen den Link setzen (sonst ändern nur Super-Admins Termine)
+create or replace function public.set_live_url(ev uuid, url text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Nur Admins dürfen den Live-Link setzen'; end if;
+  if nullif(trim(url), '') is not null and trim(url) !~* '^https://\S+$' then raise exception 'Link muss mit https:// beginnen'; end if;
+  update public.events set live_url = nullif(trim(url), '') where id = ev;
+end;
+$$;
+revoke all on function public.set_live_url(uuid, text) from public, anon;
+grant execute on function public.set_live_url(uuid, text) to authenticated;
 
 select 'Update erfolgreich ✔' as ergebnis;

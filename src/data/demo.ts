@@ -152,6 +152,7 @@ export const demoBackend: Backend = {
         (list ?? []).map((t) => (t.id.startsWith('gast:') ? { event_id: eventId, guest: t.id.slice(5), team: t.team } : { event_id: eventId, member_id: t.id, team: t.team })),
       );
     }),
+  setLiveUrl: (eventId, url) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.live_url = url))),
   setGuests: (eventId, guests) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.guests = guests))),
   setEventDouble: (eventId, d) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.is_double = d))),
   saveEvent: (ev) =>

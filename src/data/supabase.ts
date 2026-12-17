@@ -115,6 +115,10 @@ export const supabaseBackend: Backend = {
         ),
       );
   },
+  async setLiveUrl(eventId, url) {
+    const r = await sb.rpc('set_live_url', { ev: eventId, url });
+    if (r.error) throw new Error('Live-Link speichern ging nicht: ' + r.error.message);
+  },
   async setGuests(eventId, guests) {
     check(await sb.from('events').update({ guests }).eq('id', eventId));
   },

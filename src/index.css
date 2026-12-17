@@ -124,3 +124,8 @@ input, select, textarea { font: inherit; color: var(--text); }
 .rsvp { font-size: 16px; font-weight: 600; padding: 7px 12px; border-radius: 999px; }
 .rsvp.yes { background: rgba(95, 208, 104, 0.18); color: var(--green); }
 .rsvp.no { background: rgba(255, 107, 94, 0.16); color: var(--red); }
+
+/* Live-Button */
+.btn.live { background: #e5383b; color: #fff; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px 0 4px; font-weight: 700; }
+.live-dot { width: 10px; height: 10px; border-radius: 50%; background: #fff; animation: livepulse 1.2s infinite; }
+@keyframes livepulse { 50% { opacity: .3; } }

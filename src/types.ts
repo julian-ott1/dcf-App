@@ -15,6 +15,8 @@ export type ClubEvent = {
   guest_places?: Record<string, number> | null;
   /** Zeitpunkt des Abschließens (für die Abstimmung „Spieler der WM“) */
   closed_at?: string | null;
+  /** Live-Link (z. B. 3K-Darts-Liveticker), von Admins eingetragen */
+  live_url?: string | null;
 };
 export type RSVP = 'dabei' | 'abgesagt';
 export type Attendance = { event_id: string; member_id: string; status: RSVP };
@@ -106,6 +108,8 @@ export interface Backend {
   /** ids: Mitglieds-ID oder 'gast:Name' */
   saveTeams(eventId: string, teams: { id: string; team: number }[] | null): Promise<void>;
   setGuests(eventId: string, guests: string[]): Promise<void>;
+  /** Live-Link setzen oder löschen (alle Admins) */
+  setLiveUrl(eventId: string, url: string | null): Promise<void>;
   saveEvent(ev: Omit<ClubEvent, 'id' | 'status'> & { id?: string }): Promise<void>;
   setAdmin(memberId: string, isAdmin: boolean): Promise<void>;
   setSuper(memberId: string, isSuper: boolean): Promise<void>;
