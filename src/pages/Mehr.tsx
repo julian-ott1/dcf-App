@@ -70,6 +70,7 @@ export function Mitglieder({ nav }: { nav: Nav }) {
           </div>
         ))}
       </div>
+      {me.is_admin && data.roster && <Roster />}
       {me.is_admin && (data.accounts ?? []).some((a) => a.is_hidden) && (
         <>
           <div className="section-title">Geräte-Konten</div>
@@ -173,6 +174,35 @@ export function Install({ nav }: { nav: Nav }) {
         <ol className="muted"><li>Seite in Safari öffnen</li><li>Teilen-Symbol (Quadrat mit Pfeil) tippen</li><li>„Zum Home-Bildschirm“ wählen</li></ol>
         <b>Android (Chrome)</b>
         <ol className="muted"><li>Menü ⋮ oben rechts</li><li>„App installieren“ bzw. „Zum Startbildschirm hinzufügen“</li></ol>
+      </div>
+    </>
+  );
+}
+
+/** Namensliste: wer darf sich registrieren (und wird dabei automatisch Admin) */
+function Roster() {
+  const { data, api, run } = useApp();
+  const [name, setName] = useState('');
+  const registered = new Set((data.accounts ?? data.members).map((m) => m.name.toLowerCase()));
+  const pending = (data.roster ?? []).filter((r) => !registered.has(r.name.toLowerCase()));
+  return (
+    <>
+      <div className="section-title">Noch nicht registriert ({pending.length})</div>
+      <p className="muted small">Nur Namen auf dieser Liste können sich mit dem Einladungslink registrieren, und zwar genau mit diesem Namen.</p>
+      <div className="list">
+        {pending.map((r) => (
+          <div className="item" key={r.name}>
+            <Avatar name={r.name} />
+            <div className="grow"><div className="title">{r.name}</div><div className="sub">{r.is_admin ? 'wird Admin' : 'Mitglied'}</div></div>
+            <button className="btn sm" onClick={() => run(() => api.saveRosterEntry({ ...r, is_admin: !r.is_admin }))}>{r.is_admin ? 'kein Admin' : 'Admin'}</button>
+            <button className="btn danger sm" onClick={async () => (await ask(`${r.name} von der Namensliste streichen?`)) && run(() => api.deleteRosterEntry(r.name))}>✕</button>
+          </div>
+        ))}
+        {pending.length === 0 && <div className="item muted">Alle sind registriert.</div>}
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        <input className="input" placeholder="Neuer Name" value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="btn primary" disabled={!name.trim()} onClick={() => run(() => api.saveRosterEntry({ name: name.trim(), is_admin: false })).then(() => setName(''))}>Hinzufügen</button>
       </div>
     </>
   );

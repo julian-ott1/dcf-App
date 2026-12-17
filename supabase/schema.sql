@@ -148,3 +148,5 @@ insert into public.events (date, time)
 select d::date, '16:00' from generate_series('2027-01-02'::date, '2027-12-31'::date, interval '28 days') d;
 
 -- Strafenkatalog: siehe migration-2026-12-17-strafenkatalog.sql (ab "delete from")
+-- Namensliste + Registrierungsregel: siehe migration-2026-12-17-namensliste.sql
+-- Geräte-Konten: siehe migration-2026-12-17-geraete-konten.sql

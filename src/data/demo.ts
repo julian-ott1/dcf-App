@@ -133,6 +133,11 @@ export const demoBackend: Backend = {
     }),
   setAdmin: (memberId, isAdmin) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.is_admin = isAdmin))),
   setHidden: (memberId, hidden) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.is_hidden = hidden))),
+  saveRosterEntry: (e) =>
+    mutate((s) => {
+      s.roster = (s.roster ?? []).filter((r) => r.name !== e.name).concat(e);
+    }),
+  deleteRosterEntry: (name) => mutate((s) => void (s.roster = (s.roster ?? []).filter((r) => r.name !== name))),
   renameMe: (name) => mutate((s) => s.members.forEach((m) => m.id === me() && (m.name = name))),
   changePassword: async () => {},
   saveSettings: (p) => mutate((s) => void (s.settings = { ...s.settings, ...p })),

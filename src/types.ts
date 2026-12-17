@@ -27,6 +27,7 @@ export type Fine = {
   kind?: 'strafe' | 'platz';
 };
 export type Placement = { event_id: string; member_id: string; place: number };
+export type RosterEntry = { name: string; is_admin: boolean };
 export type Settings = { paypal_me: string; invite_code: string };
 
 export type Snapshot = {
@@ -40,6 +41,8 @@ export type Snapshot = {
   fines: Fine[];
   placements: Placement[];
   settings: Settings;
+  /** Namensliste: nur diese Namen dürfen sich registrieren */
+  roster?: RosterEntry[];
 };
 
 export interface Backend {
@@ -60,6 +63,8 @@ export interface Backend {
   saveEvent(ev: Omit<ClubEvent, 'id' | 'status'> & { id?: string }): Promise<void>;
   setAdmin(memberId: string, isAdmin: boolean): Promise<void>;
   setHidden(memberId: string, hidden: boolean): Promise<void>;
+  saveRosterEntry(entry: RosterEntry): Promise<void>;
+  deleteRosterEntry(name: string): Promise<void>;
   renameMe(name: string): Promise<void>;
   changePassword(password: string): Promise<void>;
   saveSettings(s: Partial<Settings>): Promise<void>;

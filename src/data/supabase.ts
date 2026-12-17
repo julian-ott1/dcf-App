@@ -28,7 +28,8 @@ export const supabaseBackend: Backend = {
     const r = await sb.auth.signUp({ email: loginEmail(name), password, options: { data: { name: name.trim(), invite } } });
     if (r.error) {
       if (/already/i.test(r.error.message)) throw new Error('Diesen Namen gibt es schon.');
-      if (/invite|einladung|database error/i.test(r.error.message)) throw new Error('Einladungslink ungültig.');
+      if (/invite|einladung|database error/i.test(r.error.message))
+        throw new Error('Registrierung nicht möglich. Entweder ist der Einladungslink ungültig oder der Name steht nicht auf der Mitgliederliste. Bitte genau den Namen nehmen, den der Admin vorgegeben hat (z. B. „Herres“).');
       throw new Error(r.error.message);
     }
     if (!r.data.session) await this.signIn(name, password);
@@ -37,7 +38,7 @@ export const supabaseBackend: Backend = {
     await sb.auth.signOut();
   },
   async load(): Promise<Snapshot> {
-    const [members, events, attendance, catalog, fines, placements, settings] = await Promise.all([
+    const [members, events, attendance, catalog, fines, placements, settings, roster] = await Promise.all([
       sb.from('profiles').select('*').order('name'),
       sb.from('events').select('*').order('date'),
       sb.from('attendance').select('event_id,member_id,status'),
@@ -45,6 +46,7 @@ export const supabaseBackend: Backend = {
       sb.from('fines').select('*').order('created_at'),
       sb.from('placements').select('event_id,member_id,place'),
       sb.rpc('get_settings').maybeSingle(),
+      sb.from('member_roster').select('name,is_admin').order('name'),
     ]);
     return {
       members: check(members) ?? [],
@@ -54,6 +56,7 @@ export const supabaseBackend: Backend = {
       fines: (check(fines) ?? []).map((f: { amount: number | string }) => ({ ...f, amount: Number(f.amount) })),
       placements: check(placements) ?? [],
       settings: check(settings) ?? { paypal_me: '', invite_code: '' },
+      roster: roster.error ? undefined : roster.data,
     } as Snapshot;
   },
   async setAttendance(eventId, status) {
@@ -99,6 +102,12 @@ export const supabaseBackend: Backend = {
   },
   async setHidden(memberId, hidden) {
     check(await sb.from('profiles').update({ is_hidden: hidden }).eq('id', memberId));
+  },
+  async saveRosterEntry(e) {
+    check(await sb.from('member_roster').upsert({ name: e.name.trim(), is_admin: e.is_admin }));
+  },
+  async deleteRosterEntry(name) {
+    check(await sb.from('member_roster').delete().eq('name', name));
   },
   async renameMe(name) {
     check(await sb.from('profiles').update({ name }).eq('id', await myId()));
