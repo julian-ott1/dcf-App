@@ -48,7 +48,7 @@ export const supabaseBackend: Backend = {
       sb.rpc('get_settings').maybeSingle(),
       sb.from('member_roster').select('*').order('name'),
       sb.from('history_stats').select('year,name,points,evenings'),
-      sb.from('event_teams').select('event_id,member_id,team'),
+      sb.from('event_teams').select('*'),
     ]);
     return {
       members: check(members) ?? [],
@@ -99,7 +99,15 @@ export const supabaseBackend: Backend = {
   },
   async saveTeams(eventId, list) {
     check(await sb.from('event_teams').delete().eq('event_id', eventId));
-    if (list?.length) check(await sb.from('event_teams').insert(list.map((t) => ({ ...t, event_id: eventId }))));
+    if (list?.length)
+      check(
+        await sb.from('event_teams').insert(
+          list.map((t) => (t.id.startsWith('gast:') ? { event_id: eventId, guest: t.id.slice(5), team: t.team } : { event_id: eventId, member_id: t.id, team: t.team })),
+        ),
+      );
+  },
+  async setGuests(eventId, guests) {
+    check(await sb.from('events').update({ guests }).eq('id', eventId));
   },
   async setEventDouble(eventId, isDouble) {
     check(await sb.from('events').update({ is_double: isDouble }).eq('id', eventId));

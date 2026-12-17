@@ -128,8 +128,11 @@ export const demoBackend: Backend = {
   setEventStatus: (eventId, status) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.status = status))),
   saveTeams: (eventId, list) =>
     mutate((s) => {
-      s.teams = (s.teams ?? []).filter((t) => t.event_id !== eventId).concat((list ?? []).map((t) => ({ ...t, event_id: eventId })));
+      s.teams = (s.teams ?? []).filter((t) => t.event_id !== eventId).concat(
+        (list ?? []).map((t) => (t.id.startsWith('gast:') ? { event_id: eventId, guest: t.id.slice(5), team: t.team } : { event_id: eventId, member_id: t.id, team: t.team })),
+      );
     }),
+  setGuests: (eventId, guests) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.guests = guests))),
   setEventDouble: (eventId, d) => mutate((s) => s.events.forEach((e) => e.id === eventId && (e.is_double = d))),
   saveEvent: (ev) =>
     mutate((s) => {

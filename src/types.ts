@@ -9,6 +9,8 @@ export type ClubEvent = {
   status: EventStatus;
   /** Doppel-WM (Teams à 2). null/undefined = automatisch: jede 3. Dart-WM */
   is_double?: boolean | null;
+  /** Gastspieler nur für diesen Abend (keine Punkte, keine Strafen) */
+  guests?: string[] | null;
 };
 export type RSVP = 'dabei' | 'abgesagt';
 export type Attendance = { event_id: string; member_id: string; status: RSVP };
@@ -35,7 +37,8 @@ export type Fine = {
   kind?: 'strafe' | 'platz';
 };
 export type Placement = { event_id: string; member_id: string; place: number };
-export type TeamEntry = { event_id: string; member_id: string; team: number };
+/** member_id = Mitglied, guest = Name eines Gastes */
+export type TeamEntry = { event_id: string; member_id?: string | null; guest?: string | null; team: number };
 export type HistoryRow = { year: number; name: string; points: number; evenings: number };
 export type RosterEntry = { name: string; is_admin: boolean; is_passive?: boolean };
 export type Settings = { paypal_me: string; invite_code: string };
@@ -75,7 +78,9 @@ export interface Backend {
   savePlacements(eventId: string, placements: { member_id: string; place: number }[]): Promise<void>;
   setEventStatus(eventId: string, status: EventStatus): Promise<void>;
   setEventDouble(eventId: string, isDouble: boolean): Promise<void>;
-  saveTeams(eventId: string, teams: { member_id: string; team: number }[] | null): Promise<void>;
+  /** ids: Mitglieds-ID oder 'gast:Name' */
+  saveTeams(eventId: string, teams: { id: string; team: number }[] | null): Promise<void>;
+  setGuests(eventId: string, guests: string[]): Promise<void>;
   saveEvent(ev: Omit<ClubEvent, 'id' | 'status'> & { id?: string }): Promise<void>;
   setAdmin(memberId: string, isAdmin: boolean): Promise<void>;
   setHidden(memberId: string, hidden: boolean): Promise<void>;

@@ -5,7 +5,7 @@ import type { Nav } from '../nav';
 import type { CatalogItem, Member } from '../types';
 import { Avatar, Back, Seg, Sheet } from '../components/ui';
 import { TeamsCard } from '../components/Teams';
-import { teamsFor, isDouble, pointsFor, participants, fmtLong, groupCatalog, money, placeFee, sum } from '../util';
+import { isGuestKey, playerName, teamsFor, isDouble, pointsFor, participants, fmtLong, groupCatalog, money, placeFee, sum } from '../util';
 
 export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
   const { data, me, api, run } = useApp();
@@ -200,7 +200,7 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
               <div className="item" key={i}>
                 <b style={{ width: 28 }}>{i + 1}</b>
                 <div className="grow">
-                  <div className="title">{t.map((id) => data.members.find((m) => m.id === id)?.name).join(' & ')}</div>
+                  <div className="title">{t.map((id) => playerName(data, id)).join(' & ')}</div>
                   {pl ? <div className="sub">je {pointsFor(pl, true)} Pkt. · je {money(placeFee(pl))}</div> : null}
                 </div>
                 <select className="place-select" disabled={disabled} value={pl ?? ''} onChange={(e) => {
@@ -244,7 +244,7 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
       {!dbl && dupes.length > 0 && <p className="error">Platz {dupes.join(', ')} ist doppelt vergeben (bei K.O. z. B. zwei 3. Plätze ist das okay).</p>}
       {dbl && dupes.length > 0 && <p className="error">Platz {dupes.join(', ')} hat mehr als 2 Spieler.</p>}
       {!disabled && (
-        <button className="btn primary block" disabled={!dirty} onClick={() => run(() => api.savePlacements(eventId, Object.entries(places).map(([member_id, place]) => ({ member_id, place }))))}>
+        <button className="btn primary block" disabled={!dirty} onClick={() => run(() => api.savePlacements(eventId, Object.entries(places).filter(([k]) => !isGuestKey(k)).map(([member_id, place]) => ({ member_id, place }))))}>
           {dirty ? 'Platzierungen speichern' : 'Gespeichert'}
         </button>
       )}

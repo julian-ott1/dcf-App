@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../state';
 import type { ClubEvent } from '../types';
-import { averagesBefore, teamsFor } from '../util';
+import { averagesBefore, guestKey, isGuestKey, playerName, teamsFor } from '../util';
 import { Sheet } from './ui';
 import { ask } from './dialog';
 
@@ -13,7 +13,7 @@ export function TeamsCard({ ev }: { ev: ClubEvent }) {
   const [edit, setEdit] = useState(false);
   const { teams, manual } = teamsFor(data, ev);
   const avg = averagesBefore(data, ev);
-  const name = (id: string) => data.members.find((m) => m.id === id)?.name ?? '?';
+  const name = (id: string) => playerName(data, id);
   const closed = ev.status === 'geschlossen';
   return (
     <>
@@ -28,7 +28,7 @@ export function TeamsCard({ ev }: { ev: ClubEvent }) {
             <b style={{ width: 28 }}>{i + 1}</b>
             <div className="grow">
               <div className="title">{t.map(name).join(' & ')}{t.length === 1 && <span className="amount small"> · ohne Partner</span>}</div>
-              <div className="sub">Ø {t.map((id) => fmt(avg.get(id)?.avg ?? 0)).join(' / ')} Punkte pro Abend</div>
+              <div className="sub">Ø {t.map((id) => (isGuestKey(id) ? 'Gast' : fmt(avg.get(id)?.avg ?? 0))).join(' / ')} Punkte pro Abend</div>
             </div>
           </div>
         ))}
@@ -40,6 +40,7 @@ export function TeamsCard({ ev }: { ev: ClubEvent }) {
           {manual && <button className="btn sm" onClick={async () => (await ask('Teams wieder automatisch einteilen?')) && run(() => api.saveTeams(ev.id, null))}>Automatisch einteilen</button>}
         </div>
       )}
+      {me.is_admin && !closed && <Guests ev={ev} />}
       {edit && <TeamEditor ev={ev} onClose={() => setEdit(false)} />}
     </>
   );
@@ -52,7 +53,10 @@ function TeamEditor({ ev, onClose }: { ev: ClubEvent; onClose: () => void }) {
   teams.forEach((t, i) => t.forEach((id) => (init[id] = i + 1)));
   const [map, setMap] = useState(init);
   const yes = data.attendance.filter((a) => a.event_id === ev.id && a.status === 'dabei').map((a) => a.member_id);
-  const people = data.members.filter((m) => map[m.id] || yes.includes(m.id) || !m.is_passive);
+  const people = [
+    ...data.members.filter((m) => map[m.id] || yes.includes(m.id) || !m.is_passive).map((m) => ({ id: m.id, name: m.name })),
+    ...(ev.guests ?? []).map((g) => ({ id: guestKey(g), name: `${g} (Gast)` })),
+  ];
   const max = Math.max(teams.length + 1, Math.ceil(people.length / 2));
   const count = (n: number) => Object.values(map).filter((x) => x === n).length;
   const bad = [...new Set(Object.values(map))].filter((n) => count(n) > 2);
@@ -71,7 +75,30 @@ function TeamEditor({ ev, onClose }: { ev: ClubEvent; onClose: () => void }) {
         ))}
       </div>
       {bad.length > 0 && <p className="error">Team {bad.join(', ')} hat mehr als 2 Spieler.</p>}
-      <button className="btn primary block" disabled={bad.length > 0} onClick={() => run(() => api.saveTeams(ev.id, Object.entries(map).map(([member_id, team]) => ({ member_id, team })))).then(onClose)}>Teams speichern</button>
+      <button className="btn primary block" disabled={bad.length > 0} onClick={() => run(() => api.saveTeams(ev.id, Object.entries(map).map(([id, team]) => ({ id, team })))).then(onClose)}>Teams speichern</button>
     </Sheet>
+  );
+}
+
+/** Gastspieler für diesen Abend (nur für die Teams, keine Punkte/Strafen) */
+function Guests({ ev }: { ev: ClubEvent }) {
+  const { api, run } = useApp();
+  const [name, setName] = useState('');
+  const guests = ev.guests ?? [];
+  return (
+    <div className="card" style={{ marginTop: 12 }}>
+      <b>Gastspieler</b>
+      <div className="muted small" style={{ margin: '4px 0 10px' }}>Nur für diesen Abend. Füllt automatisch ein Team ohne Partner auf, bekommt keine Punkte und keine Strafen.</div>
+      {guests.map((g) => (
+        <div key={g} className="row-between" style={{ padding: '6px 0' }}>
+          <span>{g}</span>
+          <button className="btn danger sm" onClick={() => run(() => api.setGuests(ev.id, guests.filter((x) => x !== g)))}>✕</button>
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+        <input className="input" placeholder="Name des Gastes" value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="btn primary" disabled={!name.trim() || guests.includes(name.trim())} onClick={() => run(() => api.setGuests(ev.id, [...guests, name.trim()])).then(() => setName(''))}>Hinzufügen</button>
+      </div>
+    </div>
   );
 }

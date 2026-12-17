@@ -185,6 +185,10 @@ export function autoTeams(s: Snapshot, ev: ClubEvent): string[][] {
   );
   const teams: string[][] = [];
   for (let i = 0, j = sorted.length - 1; i <= j; i++, j--) teams.push(i === j ? [sorted[i].id] : [sorted[i].id, sorted[j].id]);
+  // Gäste füllen Teams ohne Partner auf, übrige Gäste bilden eigene Teams
+  const guests = (ev.guests ?? []).map(guestKey);
+  for (const t of teams) if (t.length === 1 && guests.length) t.push(guests.shift()!);
+  while (guests.length) teams.push(guests.splice(0, 2));
   return teams;
 }
 
@@ -193,9 +197,16 @@ export function teamsFor(s: Snapshot, ev: ClubEvent): { teams: string[][]; manua
   const saved = (s.teams ?? []).filter((t) => t.event_id === ev.id);
   if (!saved.length) return { teams: autoTeams(s, ev), manual: false };
   const nums = [...new Set(saved.map((t) => t.team))].sort((a, b) => a - b);
+  const key = (t: { member_id?: string | null; guest?: string | null }) => (t.guest ? guestKey(t.guest) : t.member_id!);
   const out = s.attendance.filter((a) => a.event_id === ev.id && a.status === 'abgesagt').map((a) => a.member_id);
   return {
-    teams: nums.map((n) => saved.filter((t) => t.team === n && !out.includes(t.member_id)).map((t) => t.member_id)).filter((t) => t.length),
+    teams: nums.map((n) => saved.filter((t) => t.team === n && !out.includes(t.member_id ?? '')).map(key)).filter((t) => t.length),
     manual: true,
   };
 }
+
+export const guestKey = (name: string) => 'gast:' + name;
+export const isGuestKey = (k: string) => k.startsWith('gast:');
+/** Anzeigename für Mitglieds-ID oder Gast-Schlüssel */
+export const playerName = (s: Snapshot, k: string) =>
+  isGuestKey(k) ? `${k.slice(5)} (Gast)` : (s.accounts ?? s.members).find((m) => m.id === k)?.name ?? '?';
