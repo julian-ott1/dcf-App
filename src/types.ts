@@ -54,6 +54,8 @@ export type VoteResult = { event_id: string; member_id: string; votes: number };
 export type Throw = { id: string; event_id: string; member_id: string; kind: '180' | 'hf'; score: number | null; created_at: string };
 export type CashEntry = { id: string; date: string; amount: number; note: string };
 export type TeamEntry = { event_id: string; member_id?: string | null; guest?: string | null; team: number };
+/** Punkte je WM aus der Zeit vor der App (z. B. 2021) */
+export type HistoryWm = { year: number; wm: number; name: string; points: number };
 export type HistoryRow = { year: number; name: string; points: number; evenings: number };
 export type RosterEntry = { name: string; is_admin: boolean; is_super?: boolean; is_passive?: boolean; title?: string | null };
 export type Settings = { paypal_me: string; invite_code: string };
@@ -73,6 +75,8 @@ export type Snapshot = {
   roster?: RosterEntry[];
   /** Ranglisten-Stand aus der Zeit vor der App (z. B. 2025, 2026) */
   history?: HistoryRow[];
+  /** Punkte je WM vor der App */
+  historyWms?: HistoryWm[];
   /** von Hand angepasste Doppel-WM-Teams (sonst automatisch) */
   teams?: TeamEntry[];
   /** Kassenbuch: Übertrag, Einzahlungen (+) und Ausgaben (−) */

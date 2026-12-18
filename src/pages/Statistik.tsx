@@ -145,6 +145,7 @@ function partnerOf(s: Snapshot, ev: ClubEvent, memberId: string) {
 function WmList({ year, nav }: { year: number; nav: Nav }) {
   const { data } = useApp();
   const wms = closedWms(data, year).reverse();
+  if (!wms.length && histWms(data, year).length) return <HistWmList year={year} nav={nav} />;
   if (!wms.length) return <div className="card muted">Für {year} gibt es noch keine abgeschlossenen Dart-WMs in der App. Sobald die erste WM abgeschlossen ist, steht sie hier.</div>;
   return (
     <div className="list">
@@ -217,9 +218,10 @@ export function SpielerDetail({ id, nav }: { id: string; nav: Nav }) {
   if (!m && memberId.startsWith('h-')) return <HistoryPlayer name={memberId.slice(2)} nav={nav} />;
   if (!m) return <Back onClick={() => nav({ tab: 'statistik' })} label="Statistik" />;
 
-  const years = [...new Set(data.events.filter((e) => e.status === 'geschlossen').map((e) => parseDate(e.date).getFullYear()))].sort((a, b) => b - a);
+  const years = [...new Set([...data.events.filter((e) => e.status === 'geschlossen').map((e) => parseDate(e.date).getFullYear()), ...histYearsOf(data, m.name), ...(data.history ?? []).filter((h) => sameName(h.name, m.name)).map((h) => h.year)])].sort((a, b) => b - a);
   if (!years.includes(year)) years.unshift(year);
   const wms = closedWms(data, year);
+  const histYear = !wms.length && histWms(data, year).length > 0;
   const rows = wms.map((e) => {
     const r = results(data, e).find((x) => x.memberId === m.id);
     return { e, place: r?.place ?? null, points: r?.points ?? 0, field: results(data, e).length, partner: r ? partnerOf(data, e, m.id) : null };
@@ -245,6 +247,7 @@ export function SpielerDetail({ id, nav }: { id: string; nav: Nav }) {
         {years.map((yy) => <button key={yy} className={'chip ' + (yy === year ? 'on' : '')} onClick={() => setYear(yy)}>{yy}</button>)}
       </div>
 
+      {histYear ? <HistPlayerYear name={m.name} year={year} nav={nav} /> : <>
       <div className="stat-grid">
         <div className="stat"><b>{myRow?.points ?? 0}</b><span>Punkte{(data.history ?? []).some((h) => h.year === year && h.name.toLowerCase() === m.name.toLowerCase()) ? ' (inkl. vor der App)' : ''}</span></div>
         <div className="stat"><b>{played.length}/{wms.length}</b><span>WMs gespielt</span></div>
@@ -281,6 +284,8 @@ export function SpielerDetail({ id, nav }: { id: string; nav: Nav }) {
       ) : (
         <div className="card muted">Für {year} gibt es noch keine abgeschlossenen Dart-WMs in der App.</div>
       )}
+      </>}
+      <YearsOverview name={m.name} memberId={m.id} current={year} onPick={(yy) => { setYear(yy); window.scrollTo(0, 0); }} />
     </>
   );
 }
@@ -336,8 +341,8 @@ function HistoryPlayer({ name, nav }: { name: string; nav: Nav }) {
           <div className="muted">{onRoster ? 'Noch nicht in der App registriert' : 'Ehemaliges Mitglied'}</div>
         </div>
       </div>
-      <p className="muted small">Aus der Zeit vor der App gibt es nur die Jahressummen, keine einzelnen WMs.{onRoster ? ' Sobald er sich registriert, erscheinen hier auch seine Platzierungen je WM.' : ''}</p>
-      <div className="list">
+      <p className="muted small">Aus der Zeit vor der App gibt es meist nur die Jahressummen.{onRoster ? ' Sobald er sich registriert, erscheinen hier auch seine Platzierungen je WM.' : ''}</p>
+      {rows.length < 2 && <div className="list">
         {rows.map((h) => (
           <div className="item" key={h.year}>
             <div className="grow"><div className="title">{h.year}</div><div className="sub">{h.evenings} {h.evenings === 1 ? 'Abend' : 'Abende'} · Ø {h.evenings ? (h.points / h.evenings).toLocaleString('de-DE', { maximumFractionDigits: 1 }) : '0'} Punkte</div></div>
@@ -345,7 +350,14 @@ function HistoryPlayer({ name, nav }: { name: string; nav: Nav }) {
           </div>
         ))}
         {!rows.length && <div className="item muted">Keine Daten.</div>}
-      </div>
+      </div>}
+      <YearsOverview name={name} current={0} />
+      {histYearsOf(data, name).map((y) => (
+        <div key={y}>
+          <div className="section-title">{y} je WM</div>
+          <HistPlayerYear name={name} year={y} nav={nav} />
+        </div>
+      ))}
     </>
   );
 }
@@ -437,6 +449,152 @@ function Rekorde({ year, nav }: { year: number; nav: Nav }) {
           </div>
         </details>
       )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// WMs aus der Zeit vor der App (Punkte je WM, z. B. 2021)
+
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const histYearsOf = (s: Snapshot, name: string) =>
+  [...new Set((s.historyWms ?? []).filter((h) => sameName(h.name, name) && h.points > 0).map((h) => h.year))].sort((a, b) => b - a);
+
+/** WMs eines Jahres: Teilnehmer (Punkte > 0) mit Platz nach Punkten */
+function histWms(s: Snapshot, year: number) {
+  const rows = (s.historyWms ?? []).filter((h) => h.year === year && h.points > 0);
+  const nums = [...new Set(rows.map((h) => h.wm))].sort((a, b) => a - b);
+  return nums.map((wm) => {
+    const list = rows.filter((h) => h.wm === wm).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+    return { wm, list: list.map((h) => ({ ...h, place: list.findIndex((x) => x.points === h.points) + 1 })) };
+  });
+}
+
+/** Spielerseite: Mitglied (id) oder nur aus der Historie (h-Name) */
+const playerRoute = (s: Snapshot, name: string, year: number) => {
+  const m = s.members.find((x) => sameName(x.name, name));
+  return `${m ? m.id : 'h-' + name}:${year}`;
+};
+
+function HistWmList({ year, nav }: { year: number; nav: Nav }) {
+  const { data } = useApp();
+  const wms = histWms(data, year).reverse();
+  return (
+    <>
+      <p className="muted small">WMs aus der Zeit vor der App: Punkte je WM, wie sie damals vergeben wurden.</p>
+      <div className="list">
+        {wms.map(({ wm, list }) => (
+          <button className="item" key={wm} onClick={() => nav({ tab: 'statistik', view: 'hwm', id: `${year}:${wm}` })} style={{ width: '100%', textAlign: 'left', alignItems: 'flex-start' }}>
+            <div className="grow">
+              <div className="row-between"><span className="title">{wm}. WM {year}</span><span className="muted small">{list.length} Spieler</span></div>
+              <div className="sub" style={{ marginTop: 4 }}>{list.filter((x) => x.place <= 3).map((x) => `${medal(x.place)} ${x.name}`).join('   ')}</div>
+            </div>
+            <span className="chev" style={{ alignSelf: 'center' }}>›</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+export function HistWmDetail({ id, nav }: { id: string; nav: Nav }) {
+  const { data, me } = useApp();
+  const [y, w] = id.split(':').map(Number);
+  const wm = histWms(data, y).find((x) => x.wm === w);
+  return (
+    <>
+      <Back onClick={() => nav({ tab: 'statistik' })} label="Statistik" />
+      <div className="card hero">
+        <span className="eyebrow">{y} · vor der App</span>
+        <div className="big-date" style={{ fontSize: 30 }}>{w}. WM {y}</div>
+        <div className="muted">{wm?.list.length ?? 0} Spieler</div>
+      </div>
+      <div className="section-title">Ergebnis</div>
+      <div className="list">
+        {(wm?.list ?? []).map((x) => {
+          const m = data.members.find((mm) => sameName(mm.name, x.name));
+          return (
+            <button className="item" key={x.name} onClick={() => nav({ tab: 'statistik', view: 'spieler', id: playerRoute(data, x.name, y) })} style={{ width: '100%', textAlign: 'left' }}>
+              <span style={{ width: 34, fontSize: 17 }}>{medal(x.place) || <span className="muted">{x.place}.</span>}</span>
+              <Avatar name={x.name} id={m?.id} size={34} />
+              <div className="grow"><div className={'title ' + (m?.id === me.id ? 'me' : '')}>{m?.name ?? x.name}{!m ? ' (ehemalig)' : ''}</div></div>
+              <b>{x.points} P</b>
+              <span className="chev">›</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** Verlauf eines Spielers in einem Jahr vor der App */
+function HistPlayerYear({ name, year, nav }: { name: string; year: number; nav: Nav }) {
+  const { data } = useApp();
+  const wms = histWms(data, year);
+  const rows = wms.map(({ wm, list }) => {
+    const r = list.find((x) => sameName(x.name, name));
+    return { wm, place: r?.place ?? null, points: r?.points ?? 0, field: list.length };
+  });
+  const played = rows.filter((r) => r.place != null);
+  const total = played.reduce((a, r) => a + r.points, 0);
+  const fmt1 = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+  return (
+    <>
+      <div className="stat-grid">
+        <div className="stat"><b>{total}</b><span>Punkte</span></div>
+        <div className="stat"><b>{played.length}/{wms.length}</b><span>WMs gespielt</span></div>
+        <div className="stat"><b>{played.length ? fmt1(total / played.length) : '–'}</b><span>Ø Punkte</span></div>
+        <div className="stat"><b>{played.length ? Math.min(...played.map((r) => r.place!)) + '.' : '–'}</b><span>Bester Platz</span></div>
+        <div className="stat"><b>{played.filter((r) => r.place === 1).length}</b><span>Siege</span></div>
+        <div className="stat"><b>{played.filter((r) => r.place! <= 3).length}</b><span>Podest (Top 3)</span></div>
+      </div>
+      <PlaceChart rows={rows.map((r) => ({ label: `${r.wm}.`, place: r.place }))} />
+      <div className="list">
+        {rows.slice().reverse().map((r) => (
+          <button className="item" key={r.wm} onClick={() => nav({ tab: 'statistik', view: 'hwm', id: `${year}:${r.wm}` })} style={{ width: '100%', textAlign: 'left' }}>
+            <div className="grow"><div className="title">{r.wm}. WM {year}</div></div>
+            {r.place != null ? (
+              <div style={{ textAlign: 'right' }}><b>{medal(r.place)} {r.place}. Platz</b><div className="muted small">{r.points} Punkte</div></div>
+            ) : (
+              <span className="muted">nicht dabei</span>
+            )}
+            <span className="chev">›</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Alle Jahre eines Spielers auf einen Blick (Platz, Punkte, Abende, Ø) */
+function YearsOverview({ name, memberId, current, onPick }: { name: string; memberId?: string; current: number; onPick?: (y: number) => void }) {
+  const { data } = useApp();
+  const years = [...new Set([...(data.history ?? []).map((h) => h.year), ...data.events.filter((e) => e.status === 'geschlossen').map((e) => parseDate(e.date).getFullYear())])].sort((a, b) => b - a);
+  const rows = years
+    .map((y) => {
+      const rk = ranking(data, y);
+      const i = rk.findIndex((r) => (memberId && r.memberId === memberId) || sameName(r.name, name));
+      return i < 0 || !rk[i].evenings ? null : { y, rank: i + 1, of: rk.filter((r) => r.evenings > 0).length, ...rk[i] };
+    })
+    .filter((r): r is NonNullable<typeof r> => !!r);
+  if (rows.length < 2) return null;
+  const max = Math.max(...rows.map((r) => r.points));
+  return (
+    <>
+      <div className="section-title">Alle Jahre</div>
+      <div className="list">
+        {rows.map((r) => (
+          <button className="item" key={r.y} onClick={() => onPick?.(r.y)} disabled={!onPick} style={{ width: '100%', textAlign: 'left', outline: r.y === current && onPick ? '2px solid var(--accent)' : undefined }}>
+            <div className="grow">
+              <div className="row-between"><span className="title">{r.y} · {r.rank === 1 ? '🏆 ' : ''}{r.rank}. von {r.of}</span><b>{r.points} P</b></div>
+              <div className="bar"><i style={{ width: `${(r.points / max) * 100}%` }} /></div>
+              <div className="sub">{r.evenings} {r.evenings === 1 ? 'WM' : 'WMs'} · Ø {(r.points / r.evenings).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Punkte</div>
+            </div>
+          </button>
+        ))}
+      </div>
+      <p className="muted small">2021 und 2022 gab es andere Punkte je Platz (bis zu 25 für den Sieg), deshalb sind die Jahre nur grob vergleichbar.</p>
     </>
   );
 }

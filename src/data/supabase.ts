@@ -38,7 +38,7 @@ export const supabaseBackend: Backend = {
     await sb.auth.signOut();
   },
   async load(): Promise<Snapshot> {
-    const [members, events, attendance, catalog, fines, placements, settings, roster, history, teams, cash, posts, myVotes, voteResults, throws] = await Promise.all([
+    const [members, events, attendance, catalog, fines, placements, settings, roster, history, teams, cash, posts, myVotes, voteResults, throws, historyWms] = await Promise.all([
       sb.from('profiles').select('*').order('name'),
       sb.from('events').select('*').order('date'),
       sb.from('attendance').select('event_id,member_id,status'),
@@ -54,6 +54,7 @@ export const supabaseBackend: Backend = {
       sb.from('wm_votes').select('event_id,member_id'),
       sb.rpc('get_vote_results'),
       sb.from('throws').select('*').order('created_at'),
+      sb.from('history_wm').select('year,wm,name,points'),
     ]);
     return {
       members: check(members) ?? [],
@@ -68,6 +69,7 @@ export const supabaseBackend: Backend = {
       teams: teams.error ? [] : teams.data,
       posts: posts.error ? [] : posts.data,
       throws: throws.error ? [] : throws.data,
+      historyWms: historyWms.error ? [] : historyWms.data,
       myVotes: myVotes.error ? [] : myVotes.data,
       voteResults: voteResults.error ? [] : (voteResults.data as { event_id: string; member_id: string; votes: number | string }[]).map((r) => ({ ...r, votes: Number(r.votes) })),
       cash: cash.error ? [] : cash.data.map((c: { amount: number | string }) => ({ ...c, amount: Number(c.amount) })),
