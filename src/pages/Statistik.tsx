@@ -458,11 +458,11 @@ function Rekorde({ year, nav }: { year: number; nav: Nav }) {
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const histYearsOf = (s: Snapshot, name: string) =>
-  [...new Set((s.historyWms ?? []).filter((h) => sameName(h.name, name) && h.points > 0).map((h) => h.year))].sort((a, b) => b - a);
+  [...new Set((s.historyWms ?? []).filter((h) => sameName(h.name, name)).map((h) => h.year))].sort((a, b) => b - a);
 
 /** WMs eines Jahres: Teilnehmer (Punkte > 0) mit Platz nach Punkten */
 function histWms(s: Snapshot, year: number) {
-  const rows = (s.historyWms ?? []).filter((h) => h.year === year && h.points > 0);
+  const rows = (s.historyWms ?? []).filter((h) => h.year === year);
   const nums = [...new Set(rows.map((h) => h.wm))].sort((a, b) => a - b);
   return nums.map((wm) => {
     const list = rows.filter((h) => h.wm === wm).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
@@ -594,7 +594,7 @@ function YearsOverview({ name, memberId, current, onPick }: { name: string; memb
           </button>
         ))}
       </div>
-      <p className="muted small">2021 und 2022 gab es andere Punkte je Platz (bis zu 25 für den Sieg), deshalb sind die Jahre nur grob vergleichbar.</p>
+      <p className="muted small">2020 bis 2022 gab es andere Punkte je Platz (z. B. 15 bzw. 25 für den Sieg), deshalb sind die Jahre nur grob vergleichbar.</p>
     </>
   );
 }

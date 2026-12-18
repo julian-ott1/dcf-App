@@ -1,10 +1,10 @@
 -- ============================================================================
--- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 13)
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 14)
 -- Enthält alle Änderungen seit dem Grundschema (schema.sql):
 --   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
 --   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin),
 --   Kasse, Titel, Profilfotos, Geburtstage, Schwarzes Brett + Abstimmung, Live-Link, Rekorde (180er, High Finish),
---   Punkte je WM 2021–2024, Abwesenheits-Strafe, Löschrecht für Strafen.
+--   Punkte je WM 2020–2024, Abwesenheits-Strafe, Löschrecht für Strafen.
 -- Kann gefahrlos mehrfach ausgeführt werden. Einmalige Daten-Schritte
 -- (Katalog, Namensliste, Rollen) laufen nur beim ersten Mal.
 -- ============================================================================
@@ -1243,6 +1243,102 @@ insert into public.history_stats (year, name, points, evenings) values
   (2024, 'Cederik', 49, 4),
   (2024, 'Leon', 38, 3),
   (2024, 'Lutz', 22, 2)
+on conflict (year, name) do update set points = excluded.points, evenings = excluded.evenings;
+
+-- 2021–2024: 0 Punkte = nicht dabei (keine Zeile)
+delete from public.history_wm where year between 2021 and 2024 and points = 0;
+
+-- 2020 (5 WMs): 0 Punkte = dabei, aber ohne Punkte; nicht dabei = keine Zeile
+delete from public.history_wm where year = 2020;
+insert into public.history_wm (year, wm, name, points) values
+  (2020, 1, 'Linus', 2),
+  (2020, 2, 'Linus', 15),
+  (2020, 3, 'Linus', 7),
+  (2020, 4, 'Linus', 4),
+  (2020, 5, 'Linus', 8),
+  (2020, 1, 'Tobi', 10),
+  (2020, 2, 'Tobi', 6),
+  (2020, 3, 'Tobi', 8),
+  (2020, 4, 'Tobi', 6),
+  (2020, 5, 'Tobi', 4),
+  (2020, 1, 'Timo', 0),
+  (2020, 2, 'Timo', 10),
+  (2020, 3, 'Timo', 15),
+  (2020, 4, 'Timo', 5),
+  (2020, 5, 'Timo', 1),
+  (2020, 1, 'Fabio', 15),
+  (2020, 2, 'Fabio', 0),
+  (2020, 3, 'Fabio', 6),
+  (2020, 4, 'Fabio', 7),
+  (2020, 5, 'Fabio', 3),
+  (2020, 1, 'Marlon', 6),
+  (2020, 2, 'Marlon', 1),
+  (2020, 3, 'Marlon', 5),
+  (2020, 4, 'Marlon', 2),
+  (2020, 5, 'Marlon', 15),
+  (2020, 1, 'Günna', 4),
+  (2020, 2, 'Günna', 0),
+  (2020, 3, 'Günna', 0),
+  (2020, 4, 'Günna', 15),
+  (2020, 5, 'Günna', 5),
+  (2020, 1, 'Florian', 5),
+  (2020, 2, 'Florian', 2),
+  (2020, 3, 'Florian', 2),
+  (2020, 4, 'Florian', 1),
+  (2020, 5, 'Florian', 10),
+  (2020, 1, 'Nico', 3),
+  (2020, 2, 'Nico', 8),
+  (2020, 3, 'Nico', 0),
+  (2020, 4, 'Nico', 8),
+  (2020, 2, 'Herres', 7),
+  (2020, 3, 'Herres', 10),
+  (2020, 4, 'Herres', 0),
+  (2020, 5, 'Herres', 0),
+  (2020, 1, 'Waldi', 0),
+  (2020, 2, 'Waldi', 0),
+  (2020, 3, 'Waldi', 0),
+  (2020, 4, 'Waldi', 10),
+  (2020, 5, 'Waldi', 6),
+  (2020, 1, 'Christopher', 8),
+  (2020, 2, 'Christopher', 0),
+  (2020, 3, 'Christopher', 0),
+  (2020, 4, 'Christopher', 0),
+  (2020, 5, 'Christopher', 7),
+  (2020, 1, 'Otto', 7),
+  (2020, 2, 'Otto', 0),
+  (2020, 3, 'Otto', 3),
+  (2020, 4, 'Otto', 0),
+  (2020, 5, 'Otto', 0),
+  (2020, 1, 'Jan', 1),
+  (2020, 2, 'Jan', 4),
+  (2020, 3, 'Jan', 1),
+  (2020, 4, 'Jan', 3),
+  (2020, 5, 'Jan', 0),
+  (2020, 2, 'Miles', 3),
+  (2020, 3, 'Miles', 4),
+  (2020, 4, 'Miles', 0),
+  (2020, 1, 'Alexander', 0),
+  (2020, 2, 'Alexander', 5),
+  (2020, 4, 'Alexander', 0),
+  (2020, 5, 'Leon', 2)
+on conflict (year, wm, name) do update set points = excluded.points;
+insert into public.history_stats (year, name, points, evenings) values
+  (2020, 'Linus', 36, 5),
+  (2020, 'Tobi', 34, 5),
+  (2020, 'Timo', 31, 5),
+  (2020, 'Fabio', 31, 5),
+  (2020, 'Marlon', 29, 5),
+  (2020, 'Günna', 24, 5),
+  (2020, 'Florian', 20, 5),
+  (2020, 'Nico', 19, 4),
+  (2020, 'Herres', 17, 4),
+  (2020, 'Waldi', 16, 5),
+  (2020, 'Christopher', 15, 5),
+  (2020, 'Otto', 10, 5),
+  (2020, 'Jan', 9, 5),
+  (2020, 'Miles', 7, 3),
+  (2020, 'Alexander', 5, 3),
+  (2020, 'Leon', 2, 1)
 on conflict (year, name) do update set points = excluded.points, evenings = excluded.evenings;
 
 -- ---------- Abwesenheits-Strafe (Ø der Anwesenden) ----------
