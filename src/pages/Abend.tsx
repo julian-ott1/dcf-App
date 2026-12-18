@@ -108,7 +108,7 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
               <div className="item" key={f.id}>
                 <div className="grow"><div className="title">{data.members.find((m) => m.id === f.member_id)?.name}</div><div className="sub">{f.name}</div></div>
                 <span className="amount" style={{ fontSize: 16 }}>{money(f.amount)}</span>
-                {!closed && me.is_super && <button className="btn danger sm" onClick={() => run(() => api.deleteFine(f.id))}>✕</button>}
+                {!closed && (me.is_super || me.can_delete_fines) && <button className="btn danger sm" onClick={() => run(() => api.deleteFine(f.id))}>✕</button>}
               </div>
             ))}
             {fines.length === 0 && <div className="item muted">Noch keine Strafen.</div>}
@@ -160,7 +160,7 @@ function FinePicker({ member, eventId, onClose }: { member: Member; eventId: str
               <div className="item" key={f.id}>
                 <div className="grow">{f.name}</div>
                 <span>{money(f.amount)}</span>
-                {me.is_super && <button className="btn danger sm" onClick={() => run(() => api.deleteFine(f.id))}>✕</button>}
+                {(me.is_super || me.can_delete_fines) && <button className="btn danger sm" onClick={() => run(() => api.deleteFine(f.id))}>✕</button>}
               </div>
             ))}
           </div>

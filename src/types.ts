@@ -1,5 +1,5 @@
 /** is_hidden = Geräte-Konto (z. B. Tablet): darf als Admin eintragen, taucht aber nirgends als Mitglied auf */
-export type Member = { id: string; name: string; is_admin: boolean; is_hidden?: boolean; /** Super-Admin: darf alles */ is_super?: boolean; /** Schatzmeister: darf Zahlungen als bezahlt markieren */ is_treasurer?: boolean; /** Titel, z. B. „Schatzmeister“ */ title?: string | null; /** Profilfoto */ avatar_url?: string | null; /** passiv: nimmt nicht an Abenden teil */ is_passive?: boolean; /** Geburtstag YYYY-MM-DD */ birthday?: string | null };
+export type Member = { id: string; name: string; is_admin: boolean; is_hidden?: boolean; /** Super-Admin: darf alles */ is_super?: boolean; /** Schatzmeister: darf Zahlungen als bezahlt markieren */ is_treasurer?: boolean; /** Titel, z. B. „Schatzmeister“ */ title?: string | null; /** Profilfoto */ avatar_url?: string | null; /** passiv: nimmt nicht an Abenden teil */ is_passive?: boolean; /** Geburtstag YYYY-MM-DD */ birthday?: string | null; /** darf Strafen löschen (ohne Super-Admin zu sein) */ can_delete_fines?: boolean };
 export type EventStatus = 'geplant' | 'laufend' | 'geschlossen';
 export type ClubEvent = {
   id: string;
@@ -127,6 +127,7 @@ export interface Backend {
   setAdmin(memberId: string, isAdmin: boolean): Promise<void>;
   setSuper(memberId: string, isSuper: boolean): Promise<void>;
   setTitle(memberId: string, title: string | null): Promise<void>;
+  setCanDeleteFines(memberId: string, allowed: boolean): Promise<void>;
   /** eigenes Profilfoto hochladen (null = entfernen) */
   setMyPhoto(photo: Blob | null): Promise<void>;
   saveCash(entry: Omit<CashEntry, 'id'> & { id?: string }): Promise<void>;

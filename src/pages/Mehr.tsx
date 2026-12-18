@@ -56,11 +56,14 @@ export function Mitglieder({ nav }: { nav: Nav }) {
             <Avatar name={m.name} id={m.id} />
             <div className="grow">
               <div className="title">{withTitle(m)}</div>
-              <div className="sub">{m.is_treasurer ? 'Kasse · ' : ''}{m.is_super ? 'Super-Admin' : m.is_admin ? 'Admin' : 'Mitglied'}{m.is_passive ? ' · passiv' : ''}{m.birthday ? ` · 🎂 ${fmtBirthday(m.birthday)}` : ''}</div>
+              <div className="sub">{m.is_treasurer ? 'Kasse · ' : ''}{m.is_super ? 'Super-Admin' : m.is_admin ? 'Admin' : 'Mitglied'}{m.is_passive ? ' · passiv' : ''}{m.can_delete_fines && !m.is_super ? ' · darf Strafen löschen' : ''}{m.birthday ? ` · 🎂 ${fmtBirthday(m.birthday)}` : ''}</div>
               {me.is_super && m.id !== me.id && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                   <button className="btn sm" onClick={async () => (await ask(`${m.name} ${m.is_admin ? 'die Admin-Rechte entziehen' : 'zum Admin machen'}?\n\nAdmins dürfen am Abend Strafen vergeben.`)) && run(async () => { if (m.is_super) await api.setSuper(m.id, false); await api.setAdmin(m.id, !m.is_admin); })}>
                     {m.is_admin ? 'Admin entfernen' : 'Zum Admin'}
+                  </button>
+                  <button className="btn sm" onClick={async () => (await ask(m.can_delete_fines ? `${m.name} das Recht zum Strafen-Löschen entziehen?` : `${m.name} erlauben, Strafen zu löschen?`)) && run(() => api.setCanDeleteFines(m.id, !m.can_delete_fines))}>
+                    {m.can_delete_fines ? 'Löschrecht entfernen' : 'Darf Strafen löschen'}
                   </button>
                   <button className="btn sm" onClick={() => { const t = window.prompt(`Titel für ${m.name} (leer = kein Titel)`, m.title ?? ''); if (t !== null) run(() => api.setTitle(m.id, t.trim() || null)); }}>Titel</button>
                   <button className="btn sm" onClick={async () => (await ask(m.is_super ? `${m.name} die Super-Admin-Rechte entziehen?` : `${m.name} zum Super-Admin machen?\n\nSuper-Admins dürfen alles: Abende starten/abschließen, Platzierungen, Katalog, Mitglieder, Zahlungen.`)) && run(() => api.setSuper(m.id, !m.is_super))}>

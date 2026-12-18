@@ -1,10 +1,10 @@
 -- ============================================================================
--- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 12)
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 13)
 -- Enthält alle Änderungen seit dem Grundschema (schema.sql):
 --   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
 --   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin),
 --   Kasse, Titel, Profilfotos, Geburtstage, Schwarzes Brett + Abstimmung, Live-Link, Rekorde (180er, High Finish),
---   Punkte je WM 2021–2024, Abwesenheits-Strafe.
+--   Punkte je WM 2021–2024, Abwesenheits-Strafe, Löschrecht für Strafen.
 -- Kann gefahrlos mehrfach ausgeführt werden. Einmalige Daten-Schritte
 -- (Katalog, Namensliste, Rollen) laufen nur beim ersten Mal.
 -- ============================================================================
@@ -19,6 +19,7 @@ alter table public.profiles add column if not exists is_super boolean not null d
 alter table public.profiles add column if not exists is_treasurer boolean not null default false;
 alter table public.profiles add column if not exists title text;
 alter table public.profiles add column if not exists avatar_url text;
+alter table public.profiles add column if not exists can_delete_fines boolean not null default false;
 
 alter table public.fine_catalog add column if not exists category text not null default '';
 alter table public.fine_catalog add column if not exists for_all boolean not null default false;
@@ -38,6 +39,7 @@ create table if not exists public.member_roster (
   is_admin boolean not null default false
 );
 alter table public.member_roster add column if not exists is_passive boolean not null default false;
+alter table public.member_roster add column if not exists can_delete_fines boolean not null default false;
 alter table public.member_roster add column if not exists is_super boolean not null default false;
 alter table public.member_roster add column if not exists is_treasurer boolean not null default false;
 alter table public.member_roster add column if not exists title text;
@@ -100,7 +102,8 @@ begin
       or new.is_hidden is distinct from old.is_hidden
       or new.is_passive is distinct from old.is_passive
       or new.is_treasurer is distinct from old.is_treasurer
-      or new.title is distinct from old.title)
+      or new.title is distinct from old.title
+      or new.can_delete_fines is distinct from old.can_delete_fines)
      and auth.uid() is not null  -- SQL Editor / Server darf immer
      and not public.is_super() then
     raise exception 'Nur Super-Admins dürfen das ändern';
@@ -134,7 +137,7 @@ begin
   if bday is null and not first_user then
     raise exception 'Bitte Geburtstag angeben';
   end if;
-  insert into public.profiles (id, name, is_admin, is_super, is_passive, is_treasurer, title, birthday)
+  insert into public.profiles (id, name, is_admin, is_super, is_passive, is_treasurer, title, birthday, can_delete_fines)
   values (new.id,
           coalesce(r.name, new.raw_user_meta_data->>'name', 'Mitglied'),
           coalesce(r.is_admin, false) or first_user,
@@ -142,7 +145,8 @@ begin
           coalesce(r.is_passive, false),
           coalesce(r.is_treasurer, false),
           r.title,
-          bday);
+          bday,
+          coalesce(r.can_delete_fines, false));
   return new;
 end;
 $$;
@@ -1244,5 +1248,20 @@ on conflict (year, name) do update set points = excluded.points, evenings = excl
 -- ---------- Abwesenheits-Strafe (Ø der Anwesenden) ----------
 alter table public.fines drop constraint if exists fines_kind_check;
 alter table public.fines add constraint fines_kind_check check (kind in ('strafe', 'platz', 'abwesend'));
+
+-- ---------- Löschrecht für Strafen (z. B. Linus) ----------
+create or replace function public.can_delete_fines() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select is_super or can_delete_fines from public.profiles where id = auth.uid()), false);
+$$;
+drop policy if exists "loeschberechtigt" on public.fines;
+create policy "loeschberechtigt" on public.fines for delete to authenticated using (public.can_delete_fines());
+do $$ begin
+  if not exists (select 1 from public.app_migrations where name = 'linus_loeschen') then
+    update public.profiles set can_delete_fines = true where lower(name) = 'linus';
+    update public.member_roster set can_delete_fines = true where lower(name) = 'linus';
+    insert into public.app_migrations (name) values ('linus_loeschen');
+  end if;
+end $$;
 
 select 'Update erfolgreich ✔' as ergebnis;

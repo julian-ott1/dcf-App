@@ -160,6 +160,7 @@ export function MemberFines({ id, nav }: { id: string; nav: Nav }) {
                   <div className="grow"><div className="title">{f.name}</div><div className="sub">{fmtShort(e.date)}{f.paid ? ' · bezahlt' : ''}</div></div>
                   <span className={'amount ' + (f.paid ? 'ok' : '')} style={{ fontSize: 16 }}>{money(f.amount)}</span>
                   {me.is_treasurer && <button className="btn sm" onClick={() => run(() => api.setFinesPaid([f.id], !f.paid))}>{f.paid ? 'offen' : 'bezahlt'}</button>}
+                  {(me.is_super || me.can_delete_fines) && <button className="btn danger sm" aria-label="Strafe löschen" onClick={async () => (await ask(`Strafe „${f.name}“ (${money(f.amount)}) von ${m.name} löschen?`, 'Löschen')) && run(() => api.deleteFine(f.id))}>✕</button>}
                 </div>
               ))}
             </div>

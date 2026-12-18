@@ -181,6 +181,7 @@ export const demoBackend: Backend = {
     await mutate((s) => s.members.forEach((m) => m.id === me() && (m.avatar_url = url)));
   },
   setMyBirthday: (birthday) => mutate((s) => s.members.forEach((m) => m.id === me() && (m.birthday = birthday))),
+  setCanDeleteFines: (memberId, allowed) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.can_delete_fines = allowed))),
   setTitle: (memberId, title) => mutate((s) => s.members.forEach((m) => m.id === memberId && (m.title = title))),
   saveCash: (e) =>
     mutate((s) => {

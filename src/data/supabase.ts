@@ -189,6 +189,9 @@ export const supabaseBackend: Backend = {
   async setMyBirthday(birthday) {
     check(await sb.from('profiles').update({ birthday }).eq('id', await myId()));
   },
+  async setCanDeleteFines(memberId, allowed) {
+    check(await sb.from('profiles').update({ can_delete_fines: allowed }).eq('id', memberId));
+  },
   async setTitle(memberId, title) {
     check(await sb.from('profiles').update({ title }).eq('id', memberId));
   },
