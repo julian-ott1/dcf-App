@@ -1,10 +1,10 @@
 -- ============================================================================
--- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 11)
+-- DCF App: GESAMT-UPDATE (Stand 17.12.2026, Version 12)
 -- Enthält alle Änderungen seit dem Grundschema (schema.sql):
 --   Geräte-Konten, Strafenkatalog, Namensliste, Passiv, Dart-WM/Doppel-WM,
 --   Ranglisten-Historie 2025/2026, Teams + Gäste, Rechte-Stufen (Super-Admin),
 --   Kasse, Titel, Profilfotos, Geburtstage, Schwarzes Brett + Abstimmung, Live-Link, Rekorde (180er, High Finish),
---   Punkte je WM 2021–2024.
+--   Punkte je WM 2021–2024, Abwesenheits-Strafe.
 -- Kann gefahrlos mehrfach ausgeführt werden. Einmalige Daten-Schritte
 -- (Katalog, Namensliste, Rollen) laufen nur beim ersten Mal.
 -- ============================================================================
@@ -1240,5 +1240,9 @@ insert into public.history_stats (year, name, points, evenings) values
   (2024, 'Leon', 38, 3),
   (2024, 'Lutz', 22, 2)
 on conflict (year, name) do update set points = excluded.points, evenings = excluded.evenings;
+
+-- ---------- Abwesenheits-Strafe (Ø der Anwesenden) ----------
+alter table public.fines drop constraint if exists fines_kind_check;
+alter table public.fines add constraint fines_kind_check check (kind in ('strafe', 'platz', 'abwesend'));
 
 select 'Update erfolgreich ✔' as ergebnis;

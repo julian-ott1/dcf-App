@@ -5,7 +5,7 @@ import type { Nav } from '../nav';
 import type { CatalogItem, Member } from '../types';
 import { Avatar, Back, Seg, Sheet } from '../components/ui';
 import { Guests, TeamsCard } from '../components/Teams';
-import { guestKey, isGuestKey, playerName, teamsFor, isDouble, pointsFor, participants, fmtLong, groupCatalog, money, placeFee, sum } from '../util';
+import { absenceFines, guestKey, isGuestKey, playerName, teamsFor, isDouble, pointsFor, participants, fmtLong, groupCatalog, money, placeFee, sum } from '../util';
 
 export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
   const { data, me, api, run } = useApp();
@@ -23,9 +23,18 @@ export function AbendPage({ id, nav }: { id: string; nav: Nav }) {
 
   const close = () => {
     const placed = data.placements.filter((p) => p.event_id === id).length;
-    const msg = `Abend vom ${fmtLong(ev.date)} abschließen?\n\n${placed} Platzierungen und ${fines.length} Strafen (${money(sum(fines))}) werden für alle Mitglieder sichtbar.`;
+    const abs = absenceFines(data, id);
+    const own = fines.filter((f) => f.kind !== 'abwesend');
+    const absText = abs.list.length
+      ? `\n\nNicht dabei: ${abs.absent.map((m) => m.name).join(', ')}. Sie zahlen je ${money(abs.avg)} (Ø der Strafen aller ${abs.presentCount} Anwesenden).`
+      : '';
+    const msg = `Abend vom ${fmtLong(ev.date)} abschließen?\n\n${placed} Platzierungen und ${own.length} Strafen (${money(sum(own))}) werden für alle Mitglieder sichtbar.${absText}`;
     ask(msg, 'Abschließen').then((ok) => {
-      if (ok) run(() => api.setEventStatus(id, 'geschlossen'));
+      if (ok)
+        run(async () => {
+          await api.setAbsenceFines(id, abs.list);
+          await api.setEventStatus(id, 'geschlossen');
+        });
     });
   };
 
@@ -265,14 +274,17 @@ function Placements({ eventId, disabled }: { eventId: string; disabled: boolean 
 
 function Summary({ eventId }: { eventId: string }) {
   const { data } = useApp();
+  const closed = data.events.find((e) => e.id === eventId)?.status === 'geschlossen';
+  const preview = absenceFines(data, eventId);
   const fines = data.fines.filter((f) => f.event_id === eventId);
   const place = (mid: string) => data.placements.find((p) => p.event_id === eventId && p.member_id === mid)?.place;
   const rows = data.members
     .map((m) => {
       const fs = fines.filter((f) => f.member_id === m.id);
-      const straf = sum(fs.filter((f) => f.kind !== 'platz'));
+      const straf = sum(fs.filter((f) => f.kind !== 'platz' && f.kind !== 'abwesend'));
       const platz = sum(fs.filter((f) => f.kind === 'platz'));
-      return { m, straf, platz, total: straf + platz, place: place(m.id) };
+      const abw = sum(fs.filter((f) => f.kind === 'abwesend'));
+      return { m, straf, platz, abw, total: straf + platz + abw, place: place(m.id) };
     })
     .filter((r) => r.total > 0 || r.place)
     .sort((a, b) => b.total - a.total);
@@ -288,13 +300,20 @@ function Summary({ eventId }: { eventId: string }) {
             <Avatar name={r.m.name} id={r.m.id} />
             <div className="grow">
               <div className="title">{r.m.name}{r.place ? ` · ${r.place}. Platz` : ''}</div>
-              <div className="sub">Strafen {money(r.straf)} + Platzierung {money(r.platz)}</div>
+              <div className="sub">{r.abw ? `Nicht dabei: Ø der Anwesenden` : `Strafen ${money(r.straf)} + Platzierung ${money(r.platz)}`}</div>
             </div>
             <span className="amount">{money(r.total)}</span>
           </div>
         ))}
         {rows.length === 0 && <div className="item muted">Noch nichts eingetragen.</div>}
       </div>
+      {!closed && preview.list.length > 0 && (
+        <div className="card">
+          <b>Nicht dabei ({preview.absent.length})</b>
+          <div className="muted small" style={{ margin: '4px 0 6px' }}>Zahlen beim Abschließen je {money(preview.avg)}: der Durchschnitt der Strafen aller {preview.presentCount} Anwesenden. Passive zahlen nichts.</div>
+          <div>{preview.absent.map((m) => m.name).join(', ')}</div>
+        </div>
+      )}
       <p className="muted small">Nach „Abend abschließen“ sieht jedes Mitglied seinen Betrag und kann ihn per PayPal bezahlen.</p>
     </>
   );

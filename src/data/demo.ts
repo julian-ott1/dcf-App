@@ -1,5 +1,5 @@
 import type { Backend, CatalogItem, Snapshot, Vote, VoteResult } from '../types';
-import { generateDates, placeFee, placeFeeName, voteOpen } from '../util';
+import { ABSENCE_NAME, generateDates, placeFee, placeFeeName, voteOpen } from '../util';
 
 const KEY = 'dcf-demo-v3';
 const USER_KEY = 'dcf-demo-user';
@@ -139,6 +139,11 @@ export const demoBackend: Backend = {
       else s.catalog.push({ ...item, id: uid() });
     }),
   deleteCatalogItem: (id) => mutate((s) => void (s.catalog = s.catalog.filter((c) => c.id !== id))),
+  setAbsenceFines: (eventId, list) =>
+    mutate((s) => {
+      s.fines = s.fines.filter((f) => !(f.event_id === eventId && f.kind === 'abwesend'));
+      for (const x of list) s.fines.push({ id: uid(), event_id: eventId, member_id: x.member_id, name: ABSENCE_NAME, amount: x.amount, created_at: new Date().toISOString(), paid: false, kind: 'abwesend' });
+    }),
   savePlacements: (eventId, list, guestPlaces) =>
     mutate((s) => {
       if (guestPlaces) s.events.forEach((e) => e.id === eventId && (e.guest_places = guestPlaces));

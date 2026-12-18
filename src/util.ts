@@ -269,3 +269,17 @@ export const voteWinners = (s: Snapshot, eventId: string) => {
   const max = Math.max(0, ...rows.map((r) => r.votes));
   return { max, members: max ? rows.filter((r) => r.votes === max).map((r) => s.members.find((m) => m.id === r.member_id)).filter((m): m is Member => !!m) : [] };
 };
+
+/** Abwesenheit: wer nicht da war (und nicht passiv ist), zahlt den Ø aller Strafen der Anwesenden */
+export const ABSENCE_NAME = 'Abwesenheit (Ø der Anwesenden)';
+export function absenceFines(s: Snapshot, eventId: string) {
+  const placed = s.placements.filter((p) => p.event_id === eventId).map((p) => p.member_id);
+  const yes = s.attendance.filter((a) => a.event_id === eventId && a.status === 'dabei').map((a) => a.member_id);
+  const withFines = s.fines.filter((f) => f.event_id === eventId && f.kind !== 'abwesend').map((f) => f.member_id);
+  const present = new Set(placed.length ? [...placed, ...withFines] : [...yes, ...withFines]);
+  const ids = s.members.filter((m) => present.has(m.id)).map((m) => m.id);
+  const total = s.fines.filter((f) => f.event_id === eventId && f.kind !== 'abwesend' && present.has(f.member_id)).reduce((a, f) => a + Number(f.amount), 0);
+  const avg = ids.length ? Math.round((total / ids.length) * 100) / 100 : 0;
+  const absent = s.members.filter((m) => !m.is_passive && !m.is_hidden && !present.has(m.id));
+  return { avg, presentCount: ids.length, absent, list: avg > 0 ? absent.map((m) => ({ member_id: m.id, amount: avg })) : [] };
+}

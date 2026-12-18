@@ -40,7 +40,7 @@ export type Fine = {
   created_at: string;
   paid: boolean;
   /** 'platz' = automatische Platzierungsgebühr, sonst Strafe aus dem Katalog */
-  kind?: 'strafe' | 'platz';
+  kind?: 'strafe' | 'platz' | 'abwesend';
 };
 export type Placement = { event_id: string; member_id: string; place: number };
 /** member_id = Mitglied, guest = Name eines Gastes */
@@ -108,6 +108,8 @@ export interface Backend {
   /** 180 oder High Finish für die Rekorde festhalten */
   addThrow(eventId: string, memberId: string, kind: '180' | 'hf', score: number | null): Promise<void>;
   deleteThrow(id: string): Promise<void>;
+  /** Abwesenheits-Strafen eines Abends neu setzen (Ø der Anwesenden) */
+  setAbsenceFines(eventId: string, list: { member_id: string; amount: number }[]): Promise<void>;
   deleteFine(id: string): Promise<void>;
   setFinesPaid(ids: string[], paid: boolean): Promise<void>;
   saveCatalogItem(item: Omit<CatalogItem, 'id'> & { id?: string }): Promise<void>;

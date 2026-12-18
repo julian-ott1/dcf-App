@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Backend, Snapshot } from '../types';
-import { placeFee, placeFeeName, slug } from '../util';
+import { ABSENCE_NAME, placeFee, placeFeeName, slug } from '../util';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -101,6 +101,11 @@ export const supabaseBackend: Backend = {
   },
   async deleteCatalogItem(id) {
     check(await sb.from('fine_catalog').delete().eq('id', id));
+  },
+  async setAbsenceFines(eventId, list) {
+    check(await sb.from('fines').delete().match({ event_id: eventId, kind: 'abwesend' }));
+    if (list.length)
+      check(await sb.from('fines').insert(list.map((x) => ({ event_id: eventId, member_id: x.member_id, name: ABSENCE_NAME, amount: x.amount, kind: 'abwesend' }))));
   },
   async savePlacements(eventId, list, guestPlaces) {
     if (guestPlaces) check(await sb.from('events').update({ guest_places: guestPlaces }).eq('id', eventId));
